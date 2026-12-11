@@ -1,0 +1,164 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Bölgeler ve bölge sürücüleri. Kalıcı veri (döneme bağlı değil).
+ * Saha rolü: yalnız kendi bölgesini görür, yalnız sürücü ekleyip çıkarabilir.
+ */
+final class Regions
+{
+    public static function liste(bool $surucuDahil = true): array
+    {
+        [$ek, $p] = Auth::scope('r.id');
+        $satirlar = Db::all("SELECT r.* FROM regions r WHERE 1=1{$ek} ORDER BY r.name", $p);
+
+        // Türkçe alfabetik sıralama (SQL COLLATE'e güvenmiyoruz)
+        $satirlar = Tr::sort($satirlar, static fn(array $r): string => $r['name']);
+
+        if ($surucuDahil) {
+            foreach ($satirlar as &$s) {
+                $s['suruculer'] = Db::all(
+                    'SELECT id, name, phone FROM region_drivers WHERE region_id = ? ORDER BY name',
+                    [$s['id']]
+                );
+                $s['musteri_sayisi'] = (int)Db::val(
+                    'SELECT COUNT(*) FROM customers WHERE region_id = ?',
+                    [$s['id']]
+                );
+            }
+            unset($s);
+        }
+        return $satirlar;
+    }
+
+    public static function detay(string $id): array
+    {
+        $r = Repo::bulVeya404('regions', $id, 'id');
+        $r['suruculer'] = Db::all(
+            'SELECT id, name, phone FROM region_drivers WHERE region_id = ? ORDER BY name',
+            [$id]
+        );
+        $r['musteri_sayisi'] = (int)Db::val('SELECT COUNT(*) FROM customers WHERE region_id = ?', [$id]);
+        return $r;
+    }
+
+    public static function ekle(array $govde): array
+    {
+        Auth::adminZorunlu();
+
+        $v = V::make($govde)
+            ->zorunlu('name', 'Bölge adı')
+            ->metin('name', 'Bölge adı', 2, 60)
+            ->dogrula();
+
+        // Türkçe "Baş Harf Büyük" dönüşümü
+        $ad = Tr::title((string)$v['name']);
+        $norm = Tr::key($ad);
+
+        if ((int)Db::val('SELECT COUNT(*) FROM regions WHERE LOWER(TRIM(name)) = ?', [$norm]) > 0) {
+            throw new AppError("«{$ad}» adlı bölge zaten var.", 422);
+        }
+
+        $id = Db::uuid();
+        Db::exec('INSERT INTO regions (id, name) VALUES (?,?)', [$id, $ad]);
+        Audit::yaz('bolge_ekle', 'regions', $id, ['name' => $ad]);
+
+        return Db::one('SELECT * FROM regions WHERE id = ?', [$id]) ?? [];
+    }
+
+    public static function guncelle(string $id, array $govde): array
+    {
+        Auth::adminZorunlu();
+        $eski = Repo::bulVeya404('regions', $id);
+
+        $v = V::make($govde)
+            ->zorunlu('name', 'Bölge adı')
+            ->metin('name', 'Bölge adı', 2, 60)
+            ->dogrula();
+
+        $ad = Tr::title((string)$v['name']);
+        $norm = Tr::key($ad);
+
+        $cakisan = Db::val(
+            'SELECT id FROM regions WHERE LOWER(TRIM(name)) = ? AND id <> ?',
+            [$norm, $id]
+        );
+        if ($cakisan !== null) {
+            throw new AppError("«{$ad}» adlı bölge zaten var.", 422);
+        }
+
+        Db::exec('UPDATE regions SET name = ? WHERE id = ?', [$ad, $id]);
+        Audit::yaz('bolge_guncelle', 'regions', $id, ['name' => $ad], ['name' => $eski['name']]);
+
+        return Db::one('SELECT * FROM regions WHERE id = ?', [$id]) ?? [];
+    }
+
+    public static function sil(string $id): array
+    {
+        Auth::adminZorunlu();
+        $bolge = Repo::bulVeya404('regions', $id);
+
+        $musteri = (int)Db::val('SELECT COUNT(*) FROM customers WHERE region_id = ?', [$id]);
+        if ($musteri > 0) {
+            throw new AppError(
+                "Bu bölgede {$musteri} müşteri var. Önce müşterileri başka bölgeye taşıyın.",
+                409
+            );
+        }
+        $kullanici = (int)Db::val('SELECT COUNT(*) FROM users WHERE region_id = ?', [$id]);
+        if ($kullanici > 0) {
+            throw new AppError('Bu bölgeye bağlı kullanıcı var. Önce kullanıcıyı başka bölgeye alın.', 409);
+        }
+
+        Db::exec('DELETE FROM regions WHERE id = ?', [$id]);
+        Audit::yaz('bolge_sil', 'regions', $id, [], ['name' => $bolge['name']]);
+        return ['ok' => true];
+    }
+
+    // ---------------- sürücüler ----------------
+
+    public static function surucuEkle(string $bolgeId, array $govde): array
+    {
+        $bolge = Repo::bulVeya404('regions', $bolgeId, 'id');
+
+        // Saha yalnız kendi bölgesine ekleyebilir
+        if (!Auth::adminMi()) {
+            if (Auth::rol() !== 'saha' || Auth::bolge() !== $bolgeId) {
+                throw new AppError('Yalnız kendi bölgenize sürücü ekleyebilirsiniz.', 403);
+            }
+        }
+
+        $v = V::make($govde)
+            ->zorunlu('name', 'Sürücü adı')
+            ->metin('name', 'Sürücü adı', 2, 80)
+            ->telefon('phone', 'Telefon')
+            ->dogrula();
+
+        $id = Db::uuid();
+        Db::exec(
+            'INSERT INTO region_drivers (id, region_id, name, phone) VALUES (?,?,?,?)',
+            [$id, $bolgeId, trim((string)$v['name']), $v['phone'] ?? null]
+        );
+        Audit::yaz('surucu_ekle', 'region_drivers', $id, ['region' => $bolge['name'], 'name' => $v['name']]);
+
+        return Db::one('SELECT id, name, phone FROM region_drivers WHERE id = ?', [$id]) ?? [];
+    }
+
+    public static function surucuSil(string $bolgeId, string $surucuId): array
+    {
+        $surucu = Db::one('SELECT * FROM region_drivers WHERE id = ? AND region_id = ?', [$surucuId, $bolgeId]);
+        if ($surucu === null) {
+            throw new AppError('Sürücü bulunamadı.', 404);
+        }
+
+        if (!Auth::adminMi()) {
+            if (Auth::rol() !== 'saha' || Auth::bolge() !== $bolgeId) {
+                throw new AppError('Yalnız kendi bölgenizin sürücülerini yönetebilirsiniz.', 403);
+            }
+        }
+
+        Db::exec('DELETE FROM region_drivers WHERE id = ?', [$surucuId]);
+        Audit::yaz('surucu_sil', 'region_drivers', $surucuId, [], ['name' => $surucu['name']]);
+        return ['ok' => true];
+    }
+}

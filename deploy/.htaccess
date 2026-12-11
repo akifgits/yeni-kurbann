@@ -1,0 +1,43 @@
+# ProFreeHost — Apache yönlendirme
+# Web kökü /htdocs. Bu dosya /htdocs/.htaccess olarak yüklenir.
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Authorization başlığını PHP'ye taşı (bazı paylaşımlı hostinglerde düşüyor)
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # /api/* → app/api/index.php  (tek giriş noktası)
+  RewriteRule ^api/(.*)$ app/api/index.php [QSA,L]
+
+  # config ve src klasörlerine doğrudan erişimi engelle
+  RewriteRule ^(app/config|app/src|app/tests) - [F,L]
+
+  # logs, yedek, tests dışarıdan erişilemez
+  RewriteRule ^(logs|yedek|tests|db) - [F,L]
+</IfModule>
+
+# Dizin listeleme kapalı
+Options -Indexes
+
+# Hassas dosyalara doğrudan erişim yasak
+<FilesMatch "^(config\.local\.php|config\.example\.local\.php|.*\.sql|.*\.log|.*\.ini)$">
+  Require all denied
+</FilesMatch>
+
+# PHP hata gösterimini kapat (config.php zaten kapatıyor, çift emniyet)
+<IfModule mod_php.c>
+  php_flag display_errors Off
+  php_flag log_errors On
+</IfModule>
+
+# Güvenlik başlıkları
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "DENY"
+  Header always set Referrer-Policy "no-referrer"
+  Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
+</IfModule>
+
+# utf8
+AddDefaultCharset UTF-8

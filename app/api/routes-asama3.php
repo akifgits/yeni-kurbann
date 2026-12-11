@@ -1,0 +1,150 @@
+<?php
+declare(strict_types=1);
+
+/**
+ * Aşama 3 rotaları: dönem, bölge, müşteri, hayvan, hisse, ödeme.
+ * api/index.php bunu require eder.
+ */
+
+$api->get('/donemler', static function (): array {
+    Auth::require();
+    return ['items' => Periods::liste()];
+});
+
+$api->get('/donem/aktif', static function (): array {
+    Auth::require();
+    $d = Periods::aktif();
+    if ($d === null) {
+        throw new AppError('Aktif dönem tanımlı değil.', 404);
+    }
+    return ['period' => $d];
+});
+
+$api->post('/donemler', static function (array $p, array $govde): array {
+    return ['period' => Periods::ac($govde)];
+});
+
+$api->get('/donemler/{id}', static function (array $p): array {
+    Auth::require();
+    return ['period' => Periods::detay($p['id'])];
+});
+
+// ---------------- Bölgeler ----------------
+
+$api->get('/bolgeler', static function (): array {
+    Auth::require();
+    return ['items' => Regions::liste()];
+});
+
+$api->get('/bolgeler/{id}', static function (array $p): array {
+    Auth::require();
+    return ['region' => Regions::detay($p['id'])];
+});
+
+$api->post('/bolgeler', static function (array $p, array $govde): array {
+    return ['region' => Regions::ekle($govde)];
+});
+
+$api->put('/bolgeler/{id}', static function (array $p, array $govde): array {
+    return ['region' => Regions::guncelle($p['id'], $govde)];
+});
+
+$api->delete('/bolgeler/{id}', static function (array $p): array {
+    return Regions::sil($p['id']);
+});
+
+$api->post('/bolgeler/{id}/suruculer', static function (array $p, array $govde): array {
+    return ['driver' => Regions::surucuEkle($p['id'], $govde)];
+});
+
+$api->delete('/bolgeler/{id}/suruculer/{surucu}', static function (array $p): array {
+    return Regions::surucuSil($p['id'], $p['surucu']);
+});
+
+// ---------------- Müşteriler ----------------
+
+$api->get('/musteriler', static function (): array {
+    Auth::require();
+    return Customers::liste($_GET);
+});
+
+// DİKKAT: sabit yollar /musteriler/{id}'den ÖNCE gelmeli (yoksa {id} yutar).
+$api->get('/musteriler/anonim-adaylar', static function (): array {
+    return ['items' => Customers::anonimAdaylar((int)($_GET['yil'] ?? 5))];
+});
+
+$api->get('/musteriler/{id}', static function (array $p): array {
+    Auth::require();
+    $tcIste = ($_GET['tc'] ?? '') === '1';
+    return ['customer' => Customers::detay($p['id'], $tcIste)];
+});
+
+$api->post('/musteriler', static function (array $p, array $govde): array {
+    Auth::require();
+    if (!Auth::finansMi() && Auth::rol() !== 'saha') {
+        throw new AppError('Bu işlem için yetkiniz yok.', 403);
+    }
+    return ['customer' => Customers::ekle($govde)];
+});
+
+$api->put('/musteriler/{id}', static function (array $p, array $govde): array {
+    Auth::require();
+    if (!Auth::finansMi() && Auth::rol() !== 'saha') {
+        throw new AppError('Bu işlem için yetkiniz yok.', 403);
+    }
+    return ['customer' => Customers::guncelle($p['id'], $govde)];
+});
+
+$api->delete('/musteriler/{id}', static function (array $p): array {
+    return Customers::sil($p['id']);
+});
+
+$api->post('/musteriler/{id}/arsiv', static function (array $p, array $govde): array {
+    return Customers::arsivle($p['id'], ($govde['arsivle'] ?? true) !== false);
+});
+
+// Anonimleştirme onayı (admin, açık onay) — liste ucu yukarıda
+$api->post('/musteriler/{id}/anonimlestir', static function (array $p, array $govde): array {
+    return Customers::anonimlestir($p['id'], ($govde['onay'] ?? false) === true);
+});
+
+// Tanıtım listesi (6563 filtresi aşılamaz)
+$api->get('/tanitim-listesi', static function (): array {
+    return ['items' => Customers::tanitimListesi($_GET)];
+});
+
+// ---------------- Hayvanlar ----------------
+
+$api->get('/hayvanlar', static function (): array {
+    Auth::require();
+    return Animals::liste($_GET);
+});
+
+$api->get('/hayvanlar/{id}', static function (array $p): array {
+    Auth::require();
+    return ['animal' => Animals::detay($p['id'])];
+});
+
+$api->post('/hayvanlar', static function (array $p, array $govde): array {
+    return ['animal' => Animals::ekle($govde)];
+});
+
+$api->put('/hayvanlar/{id}', static function (array $p, array $govde): array {
+    return ['animal' => Animals::guncelle($p['id'], $govde)];
+});
+
+$api->delete('/hayvanlar/{id}', static function (array $p): array {
+    return Animals::sil($p['id']);
+});
+
+$api->post('/hayvanlar/{id}/hisse-sat', static function (array $p, array $govde): array {
+    Auth::require();
+    if (!in_array(Auth::rol(), ['admin', 'saha'], true)) {
+        throw new AppError('Hisse satışını yalnız yönetici veya saha yapabilir.', 403);
+    }
+    return ['animal' => Animals::hisseSat($p['id'], $govde)];
+});
+
+$api->delete('/hayvanlar/{id}/hisse/{no}', static function (array $p): array {
+    return ['animal' => Animals::hisseIptal($p['id'], (int)$p['no'])];
+});
