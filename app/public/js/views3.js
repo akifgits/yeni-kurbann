@@ -298,7 +298,7 @@ Gorunum.raporlar = async function (hedef) {
              </tr></thead><tbody>
              ${items.map(i => `<tr>
                <td><strong>${e(i.musteri)}</strong></td>
-               <td>${Bicim.telefon(i.telefon)}</td>
+               <td>${e(Bicim.telefon(i.telefon))}</td>
                <td>${e(i.bolge || '—')}</td>
                <td class="mono">${e(i.tag_no)} / ${i.share_no}</td>
                <td class="sag">${Bicim.para(i.price)}</td>

@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Kurban Takip Mobil</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#022c22">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="stylesheet" href="css/app.css?v=20261210b">
+</head>
+<body class="m-body">
+
+<div id="kok">
+  <div class="yukleniyor">Yükleniyor…</div>
+</div>
+
+<div id="bildirim-alan" class="bildirim-alan" aria-live="polite" aria-atomic="false"></div>
+
+<div id="m-guncelle-bar" class="uyari-cubuk" role="status" hidden style="position:fixed;left:12px;right:12px;bottom:calc(12px + env(safe-area-inset-bottom, 0px));z-index:201;margin:0;gap:10px;align-items:center;justify-content:space-between;">
+  <span>Yeni sürüm hazır.</span>
+  <button type="button" id="m-guncelle-btn" class="dugme birincil kucuk" style="flex:none">Yeni sürümü yükle</button>
+</div>
+
+<script src="js/core.js?v=20261212a"></script>
+<script src="js/mobil.js?v=20261212b"></script>
+</body>
+</html>

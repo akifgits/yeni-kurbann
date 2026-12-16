@@ -4,7 +4,12 @@
    ============================================================ */
 'use strict';
 
-const API_KOK = (window.API_BASE || '') + '/api';
+// API kökü yapılandırılabilir: Capacitor gibi gömülü kabuklarda window.CK_API_KOK
+// (örn. 'https://ornek.com/api') verilir; webde verilmezse '/api' (davranış aynı).
+// Web kullanımında CK_API_KOK tanımlı değilse varsayılan '/api' kullanılır.
+// Gömülü kabuk (webview) kullanacaksa güvenilir kök adresi, core.js
+// yüklenmeden önce CK_API_KOK olarak sabitlenmelidir.
+const API_KOK = (typeof window !== 'undefined' && window.CK_API_KOK) || '/api';
 
 /* ---------------- Oturum ---------------- */
 
@@ -65,24 +70,49 @@ async function istek(yol, secenek = {}) {
     throw new ApiHata('Sunucuya ulaşılamıyor. İnternet bağlantınızı kontrol edin.', 0);
   }
 
-  // 401 → oturum bitti
-  if (yanit.status === 401) {
-    Oturum.temizle();
-    if (!yol.startsWith('/giris')) {
-      if (typeof Uygulama !== 'undefined') Uygulama.girisEkrani();
-    }
-    throw new ApiHata('Oturum süresi doldu. Lütfen tekrar giriş yapın.', 401);
-  }
-
   const metin = await yanit.text();
   let veri = null;
   if (metin) {
     try { veri = JSON.parse(metin); } catch (e) { veri = null; }
   }
 
+  // 401 → oturum bitti veya giriş reddedildi.
+  // Sunucunun gerçek mesajını göster (yanlış şifre / kilit / süre dolması);
+  // hepsini "oturum süresi doldu" diye göstermek tanılamayı engelliyordu.
+  if (yanit.status === 401) {
+    Oturum.temizle();
+    if (!yol.startsWith('/giris')) {
+      if (typeof Uygulama !== 'undefined') Uygulama.girisEkrani();
+    }
+    const mesaj = (veri && veri.error) || 'Oturum süresi doldu. Lütfen tekrar giriş yapın.';
+    throw new ApiHata(mesaj, 401, (veri && veri.fields) || {});
+  }
+
   if (!yanit.ok) {
     const mesaj = (veri && veri.error) || 'Beklenmeyen bir hata oluştu.';
     throw new ApiHata(mesaj, yanit.status, (veri && veri.fields) || {});
+  }
+
+  // Açılış sınaması (bot koruma) JSON yerine HTML'i 200 ile döndürebilir
+  // (özellikle PWA ilk açılışı). Bir kez sayfayı yenile: sınama çerezi
+  // oluşur, sonraki istek gerçek JSON alır. Üst üste yenilemeyi engelle.
+  if (veri === null && metin && metin.trim().startsWith('<')) {
+    let yenilenecek = false;
+    try {
+      const once = Number(sessionStorage.getItem('cati_challenge_yenile') || 0);
+      if (Date.now() - once > 60000) {
+        sessionStorage.setItem('cati_challenge_yenile', String(Date.now()));
+        yenilenecek = true;
+      }
+    } catch (e) { yenilenecek = true; }
+    if (yenilenecek) window.location.reload();
+    throw new ApiHata('Sunucu doğrulanamadı. Sayfa yenileniyor; açılmazsa bağlantınızı kontrol edip tekrar deneyin.', 503);
+  }
+
+  // Boş gövde / "null" JSON da her yerde aynı güvenli hatayı üretmeli;
+  // yoksa çağıran kod boş yanıtta İngilizce tip hatası gösterir.
+  if (veri === null) {
+    throw new ApiHata('Sunucu yanıtı okunamadı. Tekrar deneyin.', 0);
   }
 
   return veri;
@@ -290,3 +320,11 @@ const Modal = {
     });
   }
 };
+
+// Service worker kaydı (her iki sayfa da): kurulumda istenen yükleme
+// ölçütü; açılış sınaması çerezi oturduktan sonra (load) kaydolur.
+if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
