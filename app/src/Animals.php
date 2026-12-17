@@ -213,8 +213,42 @@ final class Animals
             );
         }
 
-        Db::exec('DELETE FROM animals WHERE id = ?', [$id]);
-        Audit::yaz('hayvan_sil', 'animals', $id, [], ['tag_no' => $a['tag_no']]);
+        Db::tx(static function () use ($id, $a): void {
+            // Hayvanı kilitleyip satılmış hisse sayacını kilit altında yeniden say
+            $hayvan = Db::one('SELECT id FROM animals WHERE id = ? FOR UPDATE', [$id]);
+            if ($hayvan === null) {
+                throw new AppError('Kayıt bulunamadı.', 404);
+            }
+            // Hisseleri de kilitle: uçuşta bir satış varsa commit'ini bekle, sayaç onu da görsün
+            Db::all('SELECT id FROM shares WHERE animal_id = ? FOR UPDATE', [$id]);
+            $kilitliSatilan = (int)Db::val(
+                'SELECT COUNT(*) FROM shares WHERE animal_id = ? AND customer_id IS NOT NULL',
+                [$id]
+            );
+            if ($kilitliSatilan > 0) {
+                throw new AppError(
+                    "Bu hayvanın {$kilitliSatilan} satılmış hissesi var. Önce hisseleri iptal edin.",
+                    409
+                );
+            }
+
+            $alisTutari = (float)Db::val(
+                "SELECT COALESCE(SUM(amount), 0) FROM accounting WHERE source = 'hayvan_alim' AND source_id = ?",
+                [$id]
+            );
+
+            // Alış gideri (kaynak: hayvan) ayna kaydı yetim kalmasın; hisse iptaliyle aynı silme deseni
+            Db::exec(
+                "DELETE FROM accounting WHERE source = 'hayvan_alim' AND source_id = ?",
+                [$id]
+            );
+            Db::exec('DELETE FROM animals WHERE id = ?', [$id]);
+            Audit::yaz('hayvan_sil', 'animals', $id, [], [
+                'tag_no' => $a['tag_no'],
+                'alis_muhasebe_tutari' => $alisTutari,
+                'satilan_hisse' => $kilitliSatilan,
+            ]);
+        });
         return ['ok' => true];
     }
 
@@ -236,17 +270,6 @@ final class Animals
         // Saha yalnız kendi bölgesindeki müşteriye satabilir
         $musteri = Repo::bulVeya404('customers', (string)$v['customer_id'], 'region_id');
 
-        $hisse = Db::one(
-            'SELECT * FROM shares WHERE animal_id = ? AND share_no = ?',
-            [$hayvanId, (int)$v['share_no']]
-        );
-        if ($hisse === null) {
-            throw new AppError('Belirtilen hisse numarası bulunamadı.', 404);
-        }
-        if ($hisse['customer_id'] !== null) {
-            throw new AppError('Bu hisse zaten satılmış.', 409);
-        }
-
         // Fiyat verilmezse hayvanın hisse fiyatını kullan
         $fiyat = isset($v['price']) && $v['price'] !== ''
             ? (float)$v['price']
@@ -258,7 +281,19 @@ final class Animals
 
         $durum = self::odemeDurumu($fiyat, $odenen);
 
-        Db::tx(static function () use ($hisse, $musteri, $fiyat, $odenen, $durum, $a): void {
+        Db::tx(static function () use ($hayvanId, $v, $musteri, $fiyat, $odenen, $durum, $a): void {
+            // Çift satışı önle: hisse kilit altında okunup boşluk kilit altında denetlenir (odemeEkle deseni)
+            $hisse = Db::one(
+                'SELECT * FROM shares WHERE animal_id = ? AND share_no = ? FOR UPDATE',
+                [$hayvanId, (int)$v['share_no']]
+            );
+            if ($hisse === null) {
+                throw new AppError('Belirtilen hisse numarası bulunamadı.', 404);
+            }
+            if ($hisse['customer_id'] !== null) {
+                throw new AppError('Bu hisse zaten satılmış.', 409);
+            }
+
             Db::exec(
                 'UPDATE shares SET customer_id=?, price=?, paid_amount=?, payment_status=?, sale_date=? WHERE id=?',
                 [$musteri['id'], $fiyat, $odenen, $durum, Fmt::today(), $hisse['id']]
@@ -304,19 +339,54 @@ final class Animals
             throw new AppError('Teslimat başlamış hisse iptal edilemez.', 409);
         }
 
-        Db::tx(static function () use ($hisse, $a, $hayvanId, $hisseNo): void {
+        Db::tx(static function () use ($a, $hayvanId, $hisseNo): void {
+            // Önce hisseyi kilitle (odemeEkle ile aynı kilit sırası: shares -> payments/accounting);
+            // kontroller kilit altında yeniden doğrulanır
+            $kilitli = Db::one(
+                'SELECT * FROM shares WHERE animal_id = ? AND share_no = ? FOR UPDATE',
+                [$hayvanId, $hisseNo]
+            );
+            if ($kilitli === null) {
+                throw new AppError('Hisse bulunamadı.', 404);
+            }
+            if ($kilitli['customer_id'] === null) {
+                throw new AppError('Bu hisse zaten boş.', 409);
+            }
+            if (in_array($kilitli['stage'], ['SurucuAldi', 'TeslimEdildi'], true)) {
+                throw new AppError('Teslimat başlamış hisse iptal edilemez.', 409);
+            }
+
+            // Muhasebe aynası silinir (ters kayıt değil): Reports toplamları accounting SUM'ından
+            // gelir; amount > 0 CHECK'i negatif ters kaydı engeller ve otomatik kayıtlar zaten
+            // muhasebeSil'de "kaynağı düzeltin" kuralına tabidir. İz, hisse_iptal audit'inde kalır.
+            $odemeIdleri = Db::all(
+                'SELECT id, amount FROM payments WHERE share_id = ? AND period_id = ? FOR UPDATE',
+                [$kilitli['id'], $a['period_id']]
+            );
+            $odemeToplami = 0.0;
+            foreach ($odemeIdleri as $odeme) {
+                $odemeToplami += (float)$odeme['amount'];
+                Db::exec(
+                    "DELETE FROM accounting WHERE source = 'hisse_tahsilat' AND source_id = ?",
+                    [$odeme['id']]
+                );
+            }
+
             Db::exec(
                 'DELETE FROM payments WHERE share_id = ? AND period_id = ?',
-                [$hisse['id'], $a['period_id']]
+                [$kilitli['id'], $a['period_id']]
             );
             Db::exec(
                 'UPDATE shares SET customer_id=NULL, price=0, paid_amount=0,
                         payment_status="Bekliyor", sale_date=NULL, stage="Kesimhane"
                  WHERE id = ?',
-                [$hisse['id']]
+                [$kilitli['id']]
             );
-            Audit::yaz('hisse_iptal', 'shares', $hisse['id'], [
-                'tag_no' => $a['tag_no'], 'share_no' => $hisseNo, 'onceki_musteri' => $hisse['customer_id'],
+            Audit::yaz('hisse_iptal', 'shares', $kilitli['id'], [
+                'tag_no' => $a['tag_no'], 'share_no' => $hisseNo, 'onceki_musteri' => $kilitli['customer_id'],
+            ], [
+                'silinen_odeme_idleri' => array_column($odemeIdleri, 'id'),
+                'silinen_odeme_toplami' => round($odemeToplami, 2),
             ]);
         });
 
