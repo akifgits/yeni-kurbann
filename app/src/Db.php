@@ -95,6 +95,12 @@ final class Db
             if ($pdo->inTransaction()) {
                 $pdo->rollBack();
             }
+            // Kilit aşımı (1205) / kilit çakışması (1213): geçici yoğunluk.
+            // Teknik ayrıntı loga gider; kullanıcıya sade Türkçe mesaj döner.
+            if ($e instanceof PDOException && in_array((int)($e->errorInfo[1] ?? 0), [1205, 1213], true)) {
+                Api::logla($e);
+                throw new AppError('İşlem şu anda yoğun; lütfen birkaç saniye sonra tekrar deneyin.', 409);
+            }
             throw $e;
         }
     }
