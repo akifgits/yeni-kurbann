@@ -57,6 +57,7 @@ function yazabilirMi(string $rol, string $modul): bool
         'tanitim'      => adminMi($rol),
         'anonimlestir' => adminMi($rol),
         'audit'        => adminMi($rol),
+        'yedek'        => adminMi($rol),
         default        => false,
     };
 }
@@ -126,6 +127,11 @@ t('toplu tanıtım yalnız admin', fn() => esit(true, yazabilirMi('admin', 'tani
 t('anonimleştirme yalnız admin', fn() => esit(true, yazabilirMi('admin', 'anonimlestir')));
 t('denetim izi yalnız admin', fn() => esit(true, yazabilirMi('admin', 'audit')));
 t('muhasebe denetim izini göremez', fn() => esit(false, yazabilirMi('muhasebe', 'audit')));
+
+echo "\n[Matris] Yedek indirme\n";
+t('yedek indirmeyi yalnız admin yapar', fn() => esit(true, yazabilirMi('admin', 'yedek')));
+t('muhasebe yedek indiremez', fn() => esit(false, yazabilirMi('muhasebe', 'yedek')));
+t('saha yedek indiremez', fn() => esit(false, yazabilirMi('saha', 'yedek')));
 
 echo "\n[Matris] Raporlar\n";
 t('herkes rapor görebilir', function () {

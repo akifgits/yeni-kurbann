@@ -121,6 +121,7 @@ $kritik = [
     '/musteriler/{id}/anonimlestir',
     '/dagitim',
     '/kesim-planlari',
+    '/admin/yedek',
 ];
 
 foreach ($kritik as $yol) {
