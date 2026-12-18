@@ -175,7 +175,8 @@ const Bicim = {
 
   telefon(t) {
     if (!t) return '—';
-    const d = String(t).replace(/\D/g, '').replace(/^90/, '');
+    let d = String(t).replace(/\D/g, '').replace(/^90/, '');
+    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
     if (d.length === 10) {
       return '0' + d.slice(0, 3) + ' ' + d.slice(3, 6) + ' ' + d.slice(6, 8) + ' ' + d.slice(8);
     }
