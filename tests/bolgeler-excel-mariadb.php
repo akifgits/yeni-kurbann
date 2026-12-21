@@ -16,8 +16,10 @@ declare(strict_types=1);
  * Hiçbir değer (host/kullanıcı/şifre/bilet/anahtar) ekrana basılmaz.
  *
  * Doğrulananlar: yetkisiz çağrı reddi; admin/muhasebe 200; saha kapsamı;
- * müşteri satırları (hisseli + hissesiz), kolon başlıkları, sıralama;
- * XLSX başlıkları; ZIP imzası; QR PNG'si (boyut + içerik birebir);
+ * müşteri satırları (hisseli + hissesiz), kolon başlıkları ve BİREBİR sırası,
+ * kesim sırası, sıralama; XLSX başlıkları; ZIP imzası;
+ * satır başına harita QR'ı (adresi boş satırda yok), QR PNG'leri ve anchor'ları;
+ * QR içeriğinin kaynak adresten üretilen harita bağlantısı olduğu;
  * site QR ucu; drawing parçası ve sayfa bağlantısı.
  */
 
@@ -28,6 +30,8 @@ require_once $kok . '/AppError.php';
 require_once $kok . '/Db.php';
 require_once $kok . '/Api.php';
 require_once $kok . '/Qr.php';
+require_once $kok . '/Xlsx.php';
+require_once $kok . '/BolgelerExcel.php';
 
 mb_internal_encoding('UTF-8');
 
@@ -329,6 +333,30 @@ function hucreMetin(string $satir, string $kolon): ?string
     return html_entity_decode($m[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
 }
 
+/** Başlık satırındaki (1) hücreleri kolon harfi => metin olarak döndürür. */
+function basliklar(string $sheet): array
+{
+    if (!preg_match('/<row r="1">(.*?)<\/row>/s', $sheet, $m)) {
+        throw new RuntimeException('başlık satırı yok');
+    }
+    preg_match_all('/<c r="([A-K])1"[^>]*><is><t[^>]*>([^<]*)<\/t><\/is><\/c>/', $m[1], $h, PREG_SET_ORDER);
+    $sonuc = [];
+    foreach ($h as $c) {
+        $sonuc[$c[1]] = html_entity_decode($c[2], ENT_QUOTES | ENT_XML1, 'UTF-8');
+    }
+    return $sonuc;
+}
+
+/** Müşteri adının bulunduğu sayfa satır numarası. */
+function musteriSatirNo(string $sheet, string $musteri): int
+{
+    $satir = satirBul($sheet, $musteri);
+    if ($satir === null || !preg_match('/<row r="(\d+)"/', $satir, $m)) {
+        throw new RuntimeException('müşteri satırı yok: ' . $musteri);
+    }
+    return (int)$m[1];
+}
+
 // ---------------------------------------------------------------------------
 // ANA KİP
 // ---------------------------------------------------------------------------
@@ -399,6 +427,9 @@ $musteriB1 = null;
 $telefonA = null;
 $telefonA2 = null;
 $adresA = null;
+$adresB = null;
+$kesimA = null;
+$kesimB = null;
 $sunucu = null;
 
 $gecici = rtrim((string)(getenv('TEMP') ?: sys_get_temp_dir()), '\\/')
@@ -441,15 +472,17 @@ try {
     $kupeB = 'KUPE-B-' . $damga;
     $hayvanAId = Db::uuid();
     $hayvanBId = Db::uuid();
+    $kesimA = 12.5;
+    $kesimB = 20;
     Db::exec(
-        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price)
-         VALUES (?,?,'KBAS',?,1,1500.50)",
-        [$hayvanAId, $donemId, $kupeA]
+        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price, kesim_sirasi)
+         VALUES (?,?,'KBAS',?,1,1500.50,?)",
+        [$hayvanAId, $donemId, $kupeA, $kesimA]
     );
     Db::exec(
-        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price)
-         VALUES (?,?,'KBAS',?,1,2000.00)",
-        [$hayvanBId, $donemId, $kupeB]
+        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price, kesim_sirasi)
+         VALUES (?,?,'KBAS',?,1,2000.00,?)",
+        [$hayvanBId, $donemId, $kupeB, $kesimB]
     );
 
     // Aynı bölgede iki müşteri (biri hisseli, biri hissesiz) + B bölgesinde bir müşteri.
@@ -460,6 +493,7 @@ try {
     $telefonA = '05551110001';
     $telefonA2 = '05551110002';
     $adresA = 'Test Mahallesi 1. Sokak No:1 ' . $damga;
+    $adresB = 'Test Mahallesi 2. Sokak No:2 ' . $damga;
 
     $musteriId = Db::uuid();
     Db::exec(
@@ -473,8 +507,8 @@ try {
     );
     $musteriBId = Db::uuid();
     Db::exec(
-        'INSERT INTO customers (id, name, region_id) VALUES (?,?,?)',
-        [$musteriBId, $musteriB1, $bolgeBId]
+        'INSERT INTO customers (id, name, address, region_id) VALUES (?,?,?,?)',
+        [$musteriBId, $musteriB1, $adresB, $bolgeBId]
     );
 
     $hisseAId = Db::uuid();
@@ -549,7 +583,7 @@ try {
         [hash('sha256', $biletSaha), $sahaId, 'bolge-excel-saha']
     );
 
-    echo "  · İki bölge, iki sürücü, üç müşteri (bir hisseli + bir hissesiz), iki hisse ve üç oturum bileti eklendi.\n";
+    echo "  · İki bölge, iki sürücü, üç müşteri (biri adressiz), iki hisse, iki kesim sırası ve üç oturum bileti eklendi.\n";
 
     $sunucu = sunucuBaslat($gecici);
     $adres = 'http://127.0.0.1:' . $sunucu['port'] . '/api/regions/excel';
@@ -635,29 +669,23 @@ try {
         static fn(string $ad): bool => str_starts_with($ad, 'xl/media/')
     ));
 
-    t('xl/media altında tek PNG var', function () use ($medya): void {
-        esit(1, count($medya));
-        esit(true, str_ends_with($medya[0], '.png'));
-    });
+    // Tohum: iki müşterinin adresi dolu (A bölgesi hisseli + B bölgesi hisseli),
+    // bir müşterinin adresi yok. QR yalnız adresli satırlarda olmalı.
+    $adresliSatirSayisi = 2;
 
-    $qrPng = $parcalar[$medya[0]] ?? '';
-
-    t('gömülü görsel geçerli PNG', function () use ($qrPng): void {
-        pngBoyut($qrPng); // imza + IHDR yoksa hata fırlatır
+    t('xl/media altında adresli satır sayısı kadar PNG var', function () use ($medya, $adresliSatirSayisi): void {
+        esit($adresliSatirSayisi, count($medya));
+        foreach ($medya as $ad) {
+            esit(true, str_ends_with($ad, '.png'), $ad);
+        }
     });
-    t('QR PNG karesi ve anlamlı boyutta', function () use ($qrPng): void {
-        [$g, $y] = pngBoyut($qrPng);
-        esit($g, $y, 'kare değil');
-        esit(true, $g >= 100, "çok küçük: {$g}");
-        esit(true, $g <= 500, "çok büyük: {$g}");
-    });
-    t('QR PNG tam sayı modül boyutunda ve içeriği site adresi', function () use ($qrPng, $SITE): void {
-        [$g] = pngBoyut($qrPng);
-        $modulSayisi = count(Qr::matris($SITE)) + 8; // 4 modül sessiz alan × 2
-        esit(0, $g % $modulSayisi, 'modül boyutu tam sayı değil');
-        $modul = intdiv($g, $modulSayisi);
-        esit(true, $modul >= 2, 'modül çok küçük');
-        esit(Qr::png($SITE, $modul), $qrPng, 'PNG site adresinin QR\'ı değil');
+    t('gömülü görseller geçerli, kare ve küçük PNG', function () use ($parcalar, $medya): void {
+        foreach ($medya as $ad) {
+            [$g, $y] = pngBoyut($parcalar[$ad]);
+            esit($g, $y, 'kare değil: ' . $ad);
+            esit(true, $g >= 50, "çok küçük: {$g}");
+            esit(true, $g <= 300, "çok büyük: {$g}");
+        }
     });
 
     $sheet = (string)($parcalar['xl/worksheets/sheet1.xml'] ?? '');
@@ -672,29 +700,48 @@ try {
         esit(true, str_contains($sheet, (string)$musteriA2));
         esit(true, str_contains($sheet, (string)$musteriB1));
     });
-    t('Excel kolon başlıkları sözleşmeye uyar', function () use ($sheet): void {
-        foreach (['Bölge', 'Müşteri', 'Telefon', 'Adres', 'Küpe No', 'Hisse No', 'Aşama', 'Fiyat', 'Ödenen', 'Kalan'] as $ad) {
-            esit(true, str_contains($sheet, '>' . $ad . '<'), $ad);
-        }
-        esit(true, str_contains($sheet, '<dimension ref="A1:J'));
+    t('Excel kolon başlıkları birebir ve sırayla', function () use ($sheet): void {
+        $gelen = basliklar($sheet);
+        esit(range('A', 'K'), array_keys($gelen), 'kolon harfleri');
+        esit(
+            ['Kesim Sırası', 'Hisse No', 'Bölge', 'Müşteri', 'Telefon', 'Adres',
+             'Aşama', 'Fiyat', 'Ödenen', 'Kalan', 'QR'],
+            array_values($gelen)
+        );
+        esit(true, str_contains($sheet, '<dimension ref="A1:K'));
     });
-    t('hisseli müşteri satırı küpe, hisse, aşama ve tutarları taşır', function () use ($sheet, $musteriA1, $kupeA, $telefonA, $adresA): void {
+    t('Küpe No kolonu ve küpe değeri yok', function () use ($sheet, $kupeA, $kupeB): void {
+        esit(false, str_contains($sheet, 'Küpe No'));
+        esit(false, str_contains($sheet, (string)$kupeA));
+        esit(false, str_contains($sheet, (string)$kupeB));
+    });
+    t('hisseli müşteri satırı kesim sırası, hisse no, iletişim, aşama ve tutarları taşır', function () use (
+        $sheet, $musteriA1, $bolgeA, $kesimA, $telefonA, $adresA
+    ): void {
         $satir = satirBul($sheet, (string)$musteriA1);
         esit(true, $satir !== null, 'müşteri satırı yok');
-        esit($kupeA, hucreMetin($satir, 'E'));
-        esit('1', hucreSayi($satir, 'F'));
+        esit((string)$kesimA, hucreSayi($satir, 'A'));
+        esit('1', hucreSayi($satir, 'B'));
+        esit($bolgeA, hucreMetin($satir, 'C'));
+        esit($musteriA1, hucreMetin($satir, 'D'));
+        esit($telefonA, hucreMetin($satir, 'E'));
+        esit($adresA, hucreMetin($satir, 'F'));
         esit('Dağıtım Bölgesine Verildi', hucreMetin($satir, 'G'));
         esit('1500.50', hucreSayi($satir, 'H'));
         esit('500.25', hucreSayi($satir, 'I'));
         esit('1000.25', hucreSayi($satir, 'J'));
-        esit($telefonA, hucreMetin($satir, 'C'));
-        esit($adresA, hucreMetin($satir, 'D'));
     });
-    t('hissesi olmayan müşteri de görünür, hisse kolonları boş', function () use ($sheet, $musteriA2, $telefonA2): void {
+    t('B bölgesi satırı kendi kesim sırasını taşır', function () use ($sheet, $musteriB1, $kesimB): void {
+        $satir = satirBul($sheet, (string)$musteriB1);
+        esit(true, $satir !== null, 'müşteri satırı yok');
+        esit((string)$kesimB, hucreSayi($satir, 'A'));
+    });
+    t('hissesi olmayan müşteri de görünür, kesim/hisse/aşama/tutar kolonları boş', function () use ($sheet, $musteriA2, $telefonA2): void {
         $satir = satirBul($sheet, (string)$musteriA2);
         esit(true, $satir !== null, 'müşteri satırı yok');
-        esit($telefonA2, hucreMetin($satir, 'C'));
-        esit(false, (bool)preg_match('/<c r="[E-J]\d+"/', $satir), 'hisse kolonu dolu');
+        esit($telefonA2, hucreMetin($satir, 'E'));
+        esit(false, (bool)preg_match('/<c r="[AB]\d+"/', $satir), 'kesim/hisse kolonu dolu');
+        esit(false, (bool)preg_match('/<c r="[G-J]\d+"/', $satir), 'aşama/tutar kolonu dolu');
     });
     t('sıralama: bölge, sonra müşteri adı', function () use ($sheet, $musteriA1, $musteriA2, $musteriB1): void {
         $pA1 = strpos($sheet, (string)$musteriA1);
@@ -704,32 +751,50 @@ try {
         esit(true, $pA2 < $pA1, 'aynı bölgede müşteri adı sıralı değil');
         esit(true, $pA1 < $pB1, 'bölge sırası değil');
     });
-    t('QR açıklaması son satırda', function () use ($sheet): void {
-        $aciklama = satirBul($sheet, 'Telefonla okutunca site açılır.');
-        esit(true, $aciklama !== null, 'açıklama yok');
+    t('site QR satırı ve açıklaması kaldırıldı', function () use ($sheet, $SITE): void {
+        esit(false, str_contains($sheet, 'Telefonla okutunca site açılır.'));
+        esit(false, str_contains($sheet, $SITE));
         preg_match_all('/<row r="(\d+)"/', $sheet, $m);
-        $sonSatir = max(array_map('intval', $m[1]));
-        preg_match('/<row r="(\d+)"/', (string)$aciklama, $am);
-        esit($sonSatir, (int)$am[1]);
-    });
-    t('sayfada site adresi metni var', function () use ($sheet, $SITE): void {
-        esit(true, str_contains($sheet, $SITE));
+        esit(4, max(array_map('intval', $m[1])), 'fazladan alt satır var');
     });
     t('sayfa drawing parçasına bağlı', function () use ($sheet, $sheetRels): void {
         esit(true, str_contains($sheet, '<drawing r:id="rId1"/>'));
         esit(true, str_contains($sheetRels, '../drawings/drawing1.xml'));
         esit(true, str_contains($sheetRels, 'relationships/drawing'));
     });
-    t('drawing tek görseli gömer ve medyaya bağlar', function () use ($drawing, $drawingRels, $medya): void {
-        esit(1, substr_count($drawing, '<xdr:oneCellAnchor>'));
-        esit(true, str_contains($drawing, '<a:blip r:embed="rId1"/>'));
-        esit(true, str_contains($drawingRels, 'relationships/image'));
-        esit(true, str_contains($drawingRels, '../media/' . basename($medya[0])));
+    t('drawing her adresli satır için bir anchor gömer (K sütunu)', function () use ($drawing, $adresliSatirSayisi): void {
+        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:oneCellAnchor>'));
+        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:col>10</xdr:col>'));
     });
-    t('QR görseli listenin son satırına çapalanır', function () use ($sheet, $drawing): void {
-        preg_match_all('/<row r="(\d+)"/', $sheet, $m);
-        $sonSatir = max(array_map('intval', $m[1]));
-        esit(true, str_contains($drawing, '<xdr:row>' . ($sonSatir - 1) . '</xdr:row>'));
+    t('anchor\'lar adresli satırlara hizalı, adressiz satırda yok', function () use ($sheet, $drawing, $musteriA1, $musteriB1, $musteriA2): void {
+        foreach ([$musteriA1, $musteriB1] as $ad) {
+            $r = musteriSatirNo($sheet, (string)$ad);
+            esit(true, str_contains($drawing, '<xdr:row>' . ($r - 1) . '</xdr:row>'), $ad);
+        }
+        $r = musteriSatirNo($sheet, (string)$musteriA2);
+        esit(false, str_contains($drawing, '<xdr:row>' . ($r - 1) . '</xdr:row>'), 'adressiz satırda anchor var');
+    });
+    t('drawing ilişkileri her görseli medyaya bağlar', function () use ($drawingRels, $medya): void {
+        esit(count($medya), substr_count($drawingRels, 'relationships/image'));
+        foreach ($medya as $ad) {
+            esit(true, str_contains($drawingRels, '../media/' . basename($ad)), $ad);
+        }
+    });
+    t('QR içeriği adresten üretilen harita bağlantısı (bayt birebir)', function () use (
+        $parcalar, $sheet, $musteriA1, $musteriB1, $adresA, $adresB
+    ): void {
+        foreach ([[$musteriA1, $adresA], [$musteriB1, $adresB]] as [$ad, $adres]) {
+            $r = musteriSatirNo($sheet, (string)$ad);
+            $beklenen = Qr::png(BolgelerExcel::haritaAdresi((string)$adres), BolgelerExcel::QR_MODUL);
+            esit($beklenen, $parcalar['xl/media/qr-satir-' . $r . '.png'] ?? null, (string)$ad);
+        }
+    });
+    t('harita bağlantısı biçimi ve boş adres davranışı', function () use ($adresA): void {
+        esit(
+            'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$adresA),
+            BolgelerExcel::haritaAdresi((string)$adresA)
+        );
+        esit('', BolgelerExcel::haritaAdresi('   '));
     });
 
     // ---------------------------------------------------------------
@@ -745,7 +810,7 @@ try {
         esit(200, $sahaYanit['durum']);
     });
     t('saha Excel\'inde yalnız kendi bölgesi ve müşterileri var', function () use (
-        $sahaYanit, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1, $kupeB
+        $sahaYanit, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1, $adresB
     ): void {
         $sahaParcalar = zipOku($sahaYanit['govde']);
         $sahaSheet = (string)($sahaParcalar['xl/worksheets/sheet1.xml'] ?? '');
@@ -754,7 +819,15 @@ try {
         esit(true, str_contains($sahaSheet, (string)$musteriA1));
         esit(true, str_contains($sahaSheet, (string)$musteriA2));
         esit(false, str_contains($sahaSheet, (string)$musteriB1));
-        esit(false, str_contains($sahaSheet, (string)$kupeB));
+        esit(false, str_contains($sahaSheet, (string)$adresB));
+
+        // Saha bölgesinde adresli tek satır var: tek QR.
+        $sahaMedya = array_filter(
+            array_keys($sahaParcalar),
+            static fn(string $ad): bool => str_starts_with($ad, 'xl/media/')
+        );
+        esit(1, count($sahaMedya));
+        esit(1, substr_count((string)($sahaParcalar['xl/drawings/drawing1.xml'] ?? ''), '<xdr:oneCellAnchor>'));
     });
 
     // ---------------------------------------------------------------

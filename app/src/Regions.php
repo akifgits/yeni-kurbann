@@ -7,6 +7,17 @@ declare(strict_types=1);
  */
 final class Regions
 {
+    private static ?bool $siraVar = null;
+
+    /** kesim_sirasi sütunu var mı (Animals/Slaughter deseni; yoksa liste bozulmaz) */
+    private static function siraKolonuVar(): bool
+    {
+        if (self::$siraVar === null) {
+            self::$siraVar = Db::val("SHOW COLUMNS FROM animals LIKE 'kesim_sirasi'") !== null;
+        }
+        return self::$siraVar;
+    }
+
     public static function liste(bool $surucuDahil = true): array
     {
         [$ek, $p] = Auth::scope('r.id');
@@ -41,7 +52,8 @@ final class Regions
      * Arşivlenmiş müşteri listeye girmez (uygulamanın müşteri listesiyle aynı
      * varsayılan). Sıralama PHP'de Türkçe alfabeye göre: bölge, sonra müşteri;
      * aynı müşterinin hisseleri sorgunun küpe/hisse sırasını korur (usort
-     * PHP 8'de kararlıdır).
+     * PHP 8'de kararlıdır). Kesim sırası hisse → hayvan üzerinden gelir;
+     * hissesi olmayan müşteride boştur.
      *
      * @return array<int, array<string, mixed>>
      */
@@ -49,12 +61,15 @@ final class Regions
     {
         [$ek, $p] = Auth::scope('c.region_id');
 
+        // Eski kurulumlarda sütun yoksa sorgu bozulmasın.
+        $kesimSirasi = self::siraKolonuVar() ? 'a.kesim_sirasi' : 'NULL';
+
         $satirlar = Db::all(
             'SELECT r.name AS bolge,
                     c.name AS musteri,
                     c.phone,
                     c.address,
-                    a.tag_no,
+                    ' . $kesimSirasi . ' AS kesim_sirasi,
                     s.share_no,
                     s.stage,
                     s.price,
