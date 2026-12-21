@@ -3,16 +3,65 @@
    9) BÖLGELER
    ============================================================ */
 Gorunum.bolgeler = async function (hedef) {
+  // Masaüstü ve mobil aynı başlık düğmeleri: dar ekranda .sayfa-baslik sarar.
+  const UST_DUGMELER =
+    '<button type="button" class="dugme" id="b-excel">↓ Excel indir</button>' +
+    '<button type="button" class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>';
+
+  async function excelIndir() {
+    const dugme = hedef.querySelector('#b-excel');
+    if (!dugme || dugme.disabled) return;
+    const eskiMetin = dugme.textContent;
+    dugme.disabled = true;
+    dugme.textContent = 'İndiriliyor…';
+    try {
+      // Api.get JSON bekler; XLSX baytları için yedek ekranındaki fetch deseni izlenir.
+      const yanit = await fetch(API_KOK + '/regions/excel', {
+        headers: {
+          'Authorization': 'Bearer ' + Oturum.token(),
+          'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+        }
+      });
+      if (!yanit.ok) {
+        let mesaj = 'Excel indirilemedi.';
+        try {
+          const veri = await yanit.json();
+          if (veri && veri.error) mesaj = veri.error;
+        } catch (e2) { /* JSON değilse genel mesaj kalır */ }
+        if (yanit.status === 401) {
+          Oturum.temizle();
+          if (typeof Uygulama !== 'undefined') Uygulama.girisEkrani();
+        }
+        throw new Error(mesaj);
+      }
+      const blob = await yanit.blob();
+      const cd = yanit.headers.get('Content-Disposition') || '';
+      const m = /filename="([^"]+)"/.exec(cd);
+      const ad = m ? m[1] : 'bolgeler.xlsx';
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = ad;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(a.href);
+      bildir('Excel indirildi.', null);
+    } catch (hata) {
+      bildir((hata && hata.message) || 'Excel indirilemedi.', 'hata');
+    } finally {
+      const d2 = hedef.querySelector('#b-excel');
+      if (d2) { d2.disabled = false; d2.textContent = eskiMetin; }
+    }
+  }
+
   async function ciz() {
-    hedef.innerHTML = sayfaKabuk('Bölgeler', yukleniyorKutu(),
-      '<button class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>');
+    hedef.innerHTML = sayfaKabuk('Bölgeler', yukleniyorKutu(), UST_DUGMELER);
     try {
       const sonuc = await Api.get('/bolgeler');
       const items = trSirala(sonuc.items || [], 'name');
 
       if (!items.length) {
-        hedef.innerHTML = sayfaKabuk('Bölgeler', bosKutu('Henüz bölge yok.'),
-          '<button class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>');
+        hedef.innerHTML = sayfaKabuk('Bölgeler', bosKutu('Henüz bölge yok.'), UST_DUGMELER);
       } else {
         hedef.innerHTML = sayfaKabuk('Bölgeler', `
           <div class="kpi-izgara">
@@ -40,10 +89,13 @@ Gorunum.bolgeler = async function (hedef) {
                 </div>
               </div>`).join('')}
           </div>`,
-          '<button class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>');
+          UST_DUGMELER);
       }
 
-      hedef.querySelector('#b-yeni').addEventListener('click', () => bolgeFormu(null, ciz));
+      const yeniDugme = hedef.querySelector('#b-yeni');
+      if (yeniDugme) yeniDugme.addEventListener('click', () => bolgeFormu(null, ciz));
+      const excelDugme = hedef.querySelector('#b-excel');
+      if (excelDugme) excelDugme.addEventListener('click', excelIndir);
 
       hedef.querySelectorAll('[data-duzenle]').forEach(b => {
         b.addEventListener('click', () => bolgeFormu(b.dataset.duzenle, ciz, b.dataset.ad));

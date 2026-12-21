@@ -86,6 +86,15 @@ t('saha bölge yönetemez', fn() => esit(false, yazabilirMi('saha', 'bolge')));
 t('saha sürücü ekleyebilir (kendi bölgesi)', fn() => esit(true, yazabilirMi('saha', 'surucu')));
 t('muhasebe sürücü ekleyemez', fn() => esit(false, yazabilirMi('muhasebe', 'surucu')));
 
+echo "\n[Matris] Bölge Excel indirme (liste düzeyi)\n";
+t('admin bölge Excel indirebilir', fn() => esit(true, menudeGorunur('admin', 'regions')));
+t('muhasebe bölge Excel indirebilir', fn() => esit(true, menudeGorunur('muhasebe', 'regions')));
+t('saha bölge Excel indirebilir (kapsam kendi bölgesi)', fn() => esit(true, menudeGorunur('saha', 'regions')));
+t('Excel yazma yetkisi istemez: muhasebe bölge yönetemez ama listeyi görür', function () {
+    esit(false, yazabilirMi('muhasebe', 'bolge'));
+    esit(true, menudeGorunur('muhasebe', 'regions'));
+});
+
 echo "\n[Matris] Müşteri\n";
 t('admin müşteri ekler/düzenler', fn() => esit(true, yazabilirMi('admin', 'musteri')));
 t('muhasebe müşteri düzenler', fn() => esit(true, yazabilirMi('muhasebe', 'musteri')));

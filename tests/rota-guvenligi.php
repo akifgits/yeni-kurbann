@@ -122,6 +122,7 @@ $kritik = [
     '/dagitim',
     '/kesim-planlari',
     '/admin/yedek',
+    '/regions/excel',
 ];
 
 foreach ($kritik as $yol) {

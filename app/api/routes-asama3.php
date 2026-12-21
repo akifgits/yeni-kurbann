@@ -36,6 +36,40 @@ $api->get('/bolgeler', static function (): array {
     return ['items' => Regions::liste()];
 });
 
+/**
+ * Bölge listesi Excel (QR görseli gömülü).
+ * Sabit yol; /bolgeler/{id} gibi parametreli bir rota yok, çakışma olmaz.
+ * Yetki bölge listesiyle aynı: giriş zorunlu, veri Auth::scope ile kısıtlı.
+ */
+$api->get('/regions/excel', static function (): void {
+    Auth::require();
+
+    $bolgeler = Regions::liste();
+
+    try {
+        $xlsx = BolgelerExcel::uret($bolgeler);
+    } catch (AppError $e) {
+        throw $e;
+    } catch (Throwable $e) {
+        // Ham ayrıntı istemciye gitmez; yalnız sunucu günlüğüne yazılır.
+        Api::logla($e);
+        throw new AppError('Excel oluşturulamadı. Lütfen tekrar deneyin.', 500);
+    }
+
+    // Denetimde kişisel veri yok: yalnız bölge sayısı.
+    Audit::yaz('bolge_excel_indir', 'regions', null, ['bolge_sayisi' => count($bolgeler)]);
+
+    $dosyaAdi = 'bolgeler-' . str_replace('-', '', Fmt::today()) . '.xlsx';
+    if (!headers_sent()) {
+        http_response_code(200);
+        header('Content-Type: application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+        header('Content-Disposition: attachment; filename="' . $dosyaAdi . '"');
+        header('Cache-Control: no-store');
+        header('X-Content-Type-Options: nosniff');
+    }
+    echo $xlsx;
+});
+
 $api->get('/bolgeler/{id}', static function (array $p): array {
     Auth::require();
     return ['region' => Regions::detay($p['id'])];
