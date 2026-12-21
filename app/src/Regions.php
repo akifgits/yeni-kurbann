@@ -70,11 +70,7 @@ final class Regions
                     c.phone,
                     c.address,
                     ' . $kesimSirasi . ' AS kesim_sirasi,
-                    s.share_no,
-                    s.stage,
-                    s.price,
-                    s.paid_amount,
-                    (s.price - s.paid_amount) AS kalan
+                    s.share_no
                FROM customers c
                JOIN regions r ON r.id = c.region_id
                LEFT JOIN shares s ON s.customer_id = c.id

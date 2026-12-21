@@ -10,9 +10,11 @@ declare(strict_types=1);
  *
  * DagitimExcel ile aynı teknik: depolamalı (stored) ZIP el ile yazılır
  * (Xlsx::zipDeposu); her satırın QR görseli drawing parçasında kendi
- * hücresine (K) çapalanır. QR içeriği satırdaki adresin Google Haritalar
+ * hücresine (G) çapalanır. QR içeriği satırdaki adresin Google Haritalar
  * aramasıdır: https://www.google.com/maps/search/?api=1&query=<adres>
- * Adresi boş olan satırda QR yoktur.
+ * Adresi boş olan satırda QR yoktur. Bütün QR'lar aynı tuval boyutunda
+ * üretilir ve aynı ext ölçüsüyle çapalanır; böylece Excel'de hepsi eşit
+ * görünür (içerik uzunluğu QR sürümünü değiştirse bile).
  *
  * Bağımlılık: ZipArchive ve GD KULLANILMAZ. QR PNG'si Qr::png() ile üretilir.
  */
@@ -24,29 +26,31 @@ final class BolgelerExcel
     /** QR modül başına piksel (Qr::png ikinci parametre); küçük tutulur */
     public const QR_MODUL = 2;
 
+    /**
+     * QR tuvali (px): en büyük desteklenen QR (sürüm 10, 57 modül) + iki yanda
+     * 4 modül sessiz alan, 2 px/modül. Bütün satır QR'ları bu tuvale ortalanır;
+     * görüntü boyutu içerikten bağımsız sabit kalır.
+     */
+    public const QR_TUVAL_PX = (Qr::EN_BUYUK_MODUL + 8) * self::QR_MODUL;
+
     /** Kolon başlıkları (sıra sözleşmeyle sabittir) */
     private const KOLONLAR = [
-        'Kesim Sırası', 'Hisse No', 'Bölge', 'Müşteri', 'Telefon', 'Adres',
-        'Aşama', 'Fiyat', 'Ödenen', 'Kalan', 'QR',
+        'Kesim Sırası', 'Hisse No', 'Bölge', 'Müşteri', 'Telefon', 'Adres', 'QR',
     ];
 
     /**
      * Kolon genişlikleri (birim: yaklaşık karakter genişliği).
-     * Son kolon (K, QR): 19 birim ≈ 138 px; en büyük QR (sürüm 10) 130 px
-     * olduğu için kare bozulmadan sığar.
+     * Son kolon (G, QR): 19 birim ≈ 138 px; sabit QR tuvali (130 px) sığar.
      */
-    private const GENISLIKLER = [12, 9, 18, 26, 15, 40, 22, 12, 12, 12, 19];
+    private const GENISLIKLER = [12, 9, 18, 26, 15, 40, 19];
 
-    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K'];
+    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
 
-    /** QR kolonunun 0 tabanlı indeksi (K) */
-    private const QR_KOLON = 10;
+    /** QR kolonunun 0 tabanlı indeksi (G) */
+    private const QR_KOLON = 6;
 
     /** 1 px = 9525 EMU (914400 EMU/inç ÷ 96 px/inç) */
     private const EMU_PER_PX = 9525;
-
-    /** Para hücreleri için styles.xml'deki özel sayı biçimi kimliği */
-    private const PARA_BICIM = 164;
 
     /**
      * Satır adresini haritada açan bağlantı (QR içeriği).
@@ -65,8 +69,7 @@ final class BolgelerExcel
      * Bölge-müşteri satırlarını XLSX bayt dizisine çevirir.
      *
      * @param array<int, array<string, mixed>> $satirlar Regions::musteriSatirlari()
-     *        satırları: kesim_sirasi, share_no, bolge, musteri, phone, address,
-     *        stage, price, paid_amount, kalan.
+     *        satırları: kesim_sirasi, share_no, bolge, musteri, phone, address.
      */
     public static function uret(array $satirlar): string
     {
@@ -86,7 +89,7 @@ final class BolgelerExcel
             ))
             . '</row>';
 
-        $gorseller = [];   // [['ad'=>..., 'veri'=>..., 'satir0'=>..., 'px'=>...]]
+        $gorseller = [];   // [['ad'=>..., 'veri'=>..., 'satir0'=>...]]
         $qrOnbellek = [];  // adres => PNG|null (aynı adres için yeniden üretilmez)
         $qrAtlanan = 0;
 
@@ -100,7 +103,12 @@ final class BolgelerExcel
             if ($adres !== '') {
                 if (!array_key_exists($adres, $qrOnbellek)) {
                     try {
-                        $qrOnbellek[$adres] = Qr::png(self::haritaAdresi($adres), self::QR_MODUL);
+                        $qrOnbellek[$adres] = Qr::png(
+                            self::haritaAdresi($adres),
+                            self::QR_MODUL,
+                            4,
+                            self::QR_TUVAL_PX
+                        );
                     } catch (Throwable) {
                         // Adres QR sınırını aşıyorsa satır yine yazılır; Excel
                         // indirmesi tek satır yüzünden bozulmaz.
@@ -122,30 +130,20 @@ final class BolgelerExcel
             // Görsel satır yüksekliğine sığsın: px → pt (72/96) + küçük pay.
             $yukseklik = $qrPx > 0 ? (int)ceil($qrPx * 72 / 96) + 1 : null;
 
-            $xml = self::satirAc($r, $yukseklik)
+            $satirXml[] = self::satirAc($r, $yukseklik)
                 . self::sayiHucre('A' . $r, $s['kesim_sirasi'] ?? null)
                 . self::sayiHucre('B' . $r, $hisseVar ? (int)$s['share_no'] : null)
                 . self::metinHucre('C' . $r, (string)($s['bolge'] ?? ''))
                 . self::metinHucre('D' . $r, (string)($s['musteri'] ?? ''))
                 . self::metinHucre('E' . $r, (string)($s['phone'] ?? ''))
-                . self::metinHucre('F' . $r, $adres);
-
-            // Hissesi olmayan müşteride G-J (aşama ve tutarlar) boş kalır.
-            if ($hisseVar) {
-                $xml .= self::metinHucre('G' . $r, self::asamaEtiketi((string)($s['stage'] ?? '')))
-                    . self::paraHucre('H' . $r, $s['price'] ?? null)
-                    . self::paraHucre('I' . $r, $s['paid_amount'] ?? null)
-                    . self::paraHucre('J' . $r, $s['kalan'] ?? null);
-            }
-
-            $satirXml[] = $xml . '</row>';
+                . self::metinHucre('F' . $r, $adres)
+                . '</row>';
 
             if ($qrPng !== null) {
                 $gorseller[] = [
                     'ad'     => 'qr-satir-' . $r . '.png',
                     'veri'   => $qrPng,
                     'satir0' => $r - 1, // anchor satırı 0 tabanlı
-                    'px'     => $qrPx,
                 ];
             }
         }
@@ -154,14 +152,16 @@ final class BolgelerExcel
             error_log("BolgelerExcel: {$qrAtlanan} satırın adresi QR sınırını aştığı için QR eklenemedi.");
         }
 
-        // ---- çizim (drawing) parçası: her QR kendi satırına, K sütununa ----
+        // ---- çizim (drawing) parçası: her QR kendi satırına, G sütununa ----
         $anchorXml = '';
         $drawingRels = '';
         $media = [];
         foreach ($gorseller as $i => $g) {
             $rid = 'rId' . ($i + 1);
-            $cx = $g['px'] * self::EMU_PER_PX;
-            $cy = $g['px'] * self::EMU_PER_PX;
+            // Sabit ext: bütün QR'lar aynı görüntüleme boyutunda, görüntüyle
+            // 1:1 (yeniden örnekleme yok).
+            $cx = self::QR_TUVAL_PX * self::EMU_PER_PX;
+            $cy = $cx;
 
             $anchorXml .= '<xdr:oneCellAnchor>'
                 . '<xdr:from><xdr:col>' . self::QR_KOLON . '</xdr:col><xdr:colOff>0</xdr:colOff>'
@@ -192,12 +192,12 @@ final class BolgelerExcel
                 . '" customWidth="1"/>';
         }
 
-        $filtreXml = count($satirlar) > 0 ? '<autoFilter ref="A1:K' . $veriSon . '"/>' : '';
+        $filtreXml = count($satirlar) > 0 ? '<autoFilter ref="A1:G' . $veriSon . '"/>' : '';
 
         $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<dimension ref="A1:K' . max(1, $veriSon) . '"/>'
+            . '<dimension ref="A1:G' . max(1, $veriSon) . '"/>'
             . '<sheetViews><sheetView workbookViewId="0">'
             . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
             . '</sheetView></sheetViews>'
@@ -249,9 +249,6 @@ final class BolgelerExcel
             'xl/worksheets/sheet1.xml' => $sheetXml,
             'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
                 . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-                . '<numFmts count="1">'
-                . '<numFmt numFmtId="' . self::PARA_BICIM . '" formatCode="#,##0.00&quot; ₺&quot;"/>'
-                . '</numFmts>'
                 . '<fonts count="2">'
                 . '<font><sz val="11"/><name val="Calibri"/></font>'
                 . '<font><b/><sz val="11"/><name val="Calibri"/></font>'
@@ -262,10 +259,9 @@ final class BolgelerExcel
                 . '</fills>'
                 . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
                 . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-                . '<cellXfs count="3">'
+                . '<cellXfs count="2">'
                 . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
                 . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
-                . '<xf numFmtId="' . self::PARA_BICIM . '" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
                 . '</cellXfs>'
                 . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
                 . '</styleSheet>',
@@ -283,18 +279,6 @@ final class BolgelerExcel
         }
 
         return Xlsx::zipDeposu($parcalar + $media);
-    }
-
-    /** Aşama kodunu kullanıcı diliyle yazar (Slaughter yüklüyse ortak tabloyu kullanır) */
-    private static function asamaEtiketi(string $stage): string
-    {
-        if ($stage === '') {
-            return '';
-        }
-        if (class_exists('Slaughter') && isset(Slaughter::ASAMA_ETIKET[$stage])) {
-            return Slaughter::ASAMA_ETIKET[$stage];
-        }
-        return $stage;
     }
 
     /** PNG IHDR'dan genişlik (QR karesi olduğu için yükseklik de aynıdır) */
@@ -338,16 +322,5 @@ final class BolgelerExcel
             }
         }
         return '<c r="' . $ref . '"><v>' . $metin . '</v></c>';
-    }
-
-    /** Para hücresi (iki ondalık, TL biçimli); boş değerde hücre hiç yazılmaz */
-    private static function paraHucre(string $ref, mixed $deger): string
-    {
-        if ($deger === null || $deger === '') {
-            return '';
-        }
-        return '<c r="' . $ref . '" s="2"><v>'
-            . number_format((float)$deger, 2, '.', '')
-            . '</v></c>';
     }
 }

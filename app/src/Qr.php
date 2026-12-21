@@ -22,6 +22,9 @@ final class Qr
 {
     private const ECL_M = 0; // iç kullanım
 
+    /** Desteklenen en büyük QR'ın modül sayısı (sürüm 10: 10 × 4 + 17) */
+    public const EN_BUYUK_MODUL = 57;
+
     /** Sürüm başına: [toplam kod kelimesi, EC kelimesi/blok, blok sayısı, veri kelimesi] — ECC M */
     private const TABLO = [
         1  => [26,  10, 1, 16],
@@ -190,25 +193,37 @@ final class Qr
      * bozulabiliyor. Burada her modül tam $modulPx piksel; görüntü 1:1 ya da
      * tam sayı oranla küçültüldüğünde de kenarlar net kalır.
      *
-     * @param int $modulPx Modül başına piksel (>=1)
-     * @param int $kenar    Sessiz alan (modül cinsinden, en az 4 önerilir)
+     * $tuvalPx verilirse QR, o kenar uzunluğundaki beyaz tuvale ortalanır.
+     * Böylece içerik uzunluğu (QR sürümü) değişse de görüntü boyutu sabit kalır;
+     * küçük sürümlerde sessiz alan 4 modülden fazla olur.
+     *
+     * @param int      $modulPx Modül başına piksel (>=1)
+     * @param int      $kenar   Sessiz alan (modül cinsinden, en az 4 önerilir)
+     * @param int|null $tuvalPx Sabit tuval kenarı (px); null ise QR boyutu neyse o
      */
-    public static function png(string $veri, int $modulPx = 16, int $kenar = 4): string
+    public static function png(string $veri, int $modulPx = 16, int $kenar = 4, ?int $tuvalPx = null): string
     {
         $m = self::matris($veri);
         $n = count($m);
         $toplam = $n + $kenar * 2;
         $px = max(1, $modulPx);
-        $gen = $toplam * $px;
+        $qrPx = $toplam * $px;
+        $gen = $tuvalPx !== null ? max($qrPx, $tuvalPx) : $qrPx;
+        $ofs = intdiv($gen - $qrPx, 2); // tuvalde QR'ın sol/üst boşluğu
         $satirBayt = (int) ceil($gen / 8);
 
         $ham = '';
         for ($y = 0; $y < $gen; $y++) {
             $satir = str_repeat("\xFF", $satirBayt); // 1 = beyaz
-            $my = intdiv($y, $px) - $kenar;
+            $qy = $y - $ofs;
+            $my = $qy >= 0 ? intdiv($qy, $px) - $kenar : -1;
             if ($my >= 0 && $my < $n) {
                 for ($x = 0; $x < $gen; $x++) {
-                    $mx = intdiv($x, $px) - $kenar;
+                    $qx = $x - $ofs;
+                    if ($qx < 0) {
+                        continue;
+                    }
+                    $mx = intdiv($qx, $px) - $kenar;
                     if ($mx < 0 || $mx >= $n || $m[$my][$mx] !== 1) {
                         continue;
                     }
