@@ -26,6 +26,7 @@ const KABUK = [
   './js/views3-kullanicilar.js',
   './js/views3-donem.js',
   './js/views3-yapilacaklar.js',
+  './js/views3-yedek.js',
   './js/app.js',
   './js/mobil.js',
   './manifest.webmanifest',

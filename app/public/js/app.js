@@ -222,6 +222,9 @@ const Uygulama = {
               </a>
               <a href="#donem" data-sayfa="donem" class="${this.aktifSayfa === 'donem' ? 'aktif' : ''}">
                 Dönem Yönetimi
+              </a>
+              <a href="#yedek" data-sayfa="yedek" class="${this.aktifSayfa === 'yedek' ? 'aktif' : ''}">
+                Yedek
               </a>` : ''}
           </nav>
           <div class="kenar-alt">

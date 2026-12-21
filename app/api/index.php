@@ -28,6 +28,7 @@ require_once $kok . '/src/Qr.php';
 require_once $kok . '/src/DagitimExcel.php';
 require_once $kok . '/src/Users.php';
 require_once $kok . '/src/Checklist.php';
+require_once $kok . '/src/Backup.php';
 
 date_default_timezone_set((string)Config::get('app.timezone', 'Europe/Istanbul'));
 mb_internal_encoding('UTF-8');
@@ -150,6 +151,9 @@ require_once __DIR__ . '/routes-asama6.php';
 
 // Panel yapılacaklar listesi ("Sırada sende")
 require_once __DIR__ . '/routes-asama7.php';
+
+// Yedek indirme (yalnız admin)
+require_once __DIR__ . '/routes-yedek.php';
 
 
 // Hızlı toplu KPI (Genel Bakış ekranı iskeleti)
