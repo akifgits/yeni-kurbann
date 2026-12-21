@@ -194,6 +194,7 @@ CREATE TABLE IF NOT EXISTS animals (
   slaughterhouse VARCHAR(120) NULL,
   status         ENUM('Bekliyor','Kesimde','Kesildi') NOT NULL DEFAULT 'Bekliyor',
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  kesim_sirasi   DECIMAL(10,2) NULL,
 
   UNIQUE KEY uq_animals_tag (period_id, tag_no),
   KEY idx_animals_period (period_id, status),
@@ -249,8 +250,10 @@ CREATE TABLE IF NOT EXISTS payments (
   collected_by CHAR(36)     NULL,
   receipt_no   VARCHAR(40)  NULL,
   created_at   DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  client_request_id VARCHAR(64) NULL COMMENT 'Mobil çevrimdışı kuyruk istek kimliği (yinelenen gönderim koruması)',
 
   UNIQUE KEY uq_payments_receipt (receipt_no),
+  UNIQUE KEY uq_payments_kullanici_istek (collected_by, client_request_id),
   KEY idx_payments_customer (customer_id, paid_at),
   KEY idx_payments_period (period_id, paid_at),
   CONSTRAINT fk_payments_period FOREIGN KEY (period_id)
