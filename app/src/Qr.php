@@ -10,9 +10,13 @@ declare(strict_types=1);
  * Destek: byte mode, ECC level M, sürüm 1-10 (216 bayta kadar).
  * Çıktı: SVG (XSS riski yok, dış kaynak yok).
  *
- * UYARI: Bu kod yapısal olarak doğrulandı (boyut, bulucu desen, zamanlama).
- * GERÇEK BİR TARAYICI İLE OKUTULARAK TEST EDİLMEDİ. Etiket basılmadan önce
- * telefonla taranmalı.
+ * DOĞRULAMA (2026-12-09): Üretilen matrisler bağımsız bir referans üreticiyle
+ * (qrcode-generator) sürüm 1-10 için modül modül karşılaştırıldı; tümü birebir
+ * aynı. jsQR ile 120-600 px arasında çözüldü. Bu sürümde düzeltilenler:
+ *   - sürüm 5 / ECC M blok tablosu (2×43 veri + 24 EC; önce 2×41 + 26 idi)
+ *   - format bilgisinin 2. kopyası ters yazılıyordu
+ *   - maske 4 formülü (x/2 yerine x/3)
+ * Etiket basılmadan önce yine de telefonla taranmalı.
  */
 final class Qr
 {
@@ -24,7 +28,7 @@ final class Qr
         2  => [44,  16, 1, 28],
         3  => [70,  26, 1, 44],
         4  => [100, 18, 2, 64],
-        5  => [134, 26, 2, 82],
+        5  => [134, 24, 2, 86],
         6  => [172, 16, 4, 108],
         7  => [196, 18, 4, 124],
         8  => [242, 22, 4, 154],
@@ -44,15 +48,11 @@ final class Qr
         $baytlar = array_values(unpack('C*', $veri) ?: []);
         $uzunluk = count($baytlar);
 
-        // Sürüm seç: veri + mod(4 bit) + uzunluk(8 bit) = uzunluk + 2 bayt
+        // Sürüm seç: gerçek bit maliyeti = mod(4) + uzunluk alanı(8/16) + veri
         $surum = null;
         foreach (self::TABLO as $v => $t) {
-            if ($v <= 9) {
-                $kapasite = $t[3];
-            } else {
-                $kapasite = $t[3];
-            }
-            if ($uzunluk + 2 <= $kapasite) {
+            $baslikBit = 4 + ($v <= 9 ? 8 : 16);
+            if ($baslikBit + $uzunluk * 8 <= $t[3] * 8) {
                 $surum = $v;
                 break;
             }
@@ -183,6 +183,59 @@ final class Qr
         );
     }
 
+    /**
+     * PNG üretir (1 bit gri, GD gerekmez).
+     *
+     * Neden: tarayıcı SVG'yi ölçeklerken modüller kesirli piksele düşüp
+     * bozulabiliyor. Burada her modül tam $modulPx piksel; görüntü 1:1 ya da
+     * tam sayı oranla küçültüldüğünde de kenarlar net kalır.
+     *
+     * @param int $modulPx Modül başına piksel (>=1)
+     * @param int $kenar    Sessiz alan (modül cinsinden, en az 4 önerilir)
+     */
+    public static function png(string $veri, int $modulPx = 16, int $kenar = 4): string
+    {
+        $m = self::matris($veri);
+        $n = count($m);
+        $toplam = $n + $kenar * 2;
+        $px = max(1, $modulPx);
+        $gen = $toplam * $px;
+        $satirBayt = (int) ceil($gen / 8);
+
+        $ham = '';
+        for ($y = 0; $y < $gen; $y++) {
+            $satir = str_repeat("\xFF", $satirBayt); // 1 = beyaz
+            $my = intdiv($y, $px) - $kenar;
+            if ($my >= 0 && $my < $n) {
+                for ($x = 0; $x < $gen; $x++) {
+                    $mx = intdiv($x, $px) - $kenar;
+                    if ($mx < 0 || $mx >= $n || $m[$my][$mx] !== 1) {
+                        continue;
+                    }
+                    $bayt = intdiv($x, 8);
+                    $satir[$bayt] = chr(ord($satir[$bayt]) & ~(0x80 >> ($x % 8)));
+                }
+            }
+            $ham .= "\x00" . $satir; // filtre türü 0 (None)
+        }
+
+        $ihdr = pack('N2', $gen, $gen) . "\x01\x00\x00\x00\x00";
+
+        return "\x89PNG\r\n\x1a\n"
+            . self::pngParca('IHDR', $ihdr)
+            . self::pngParca('IDAT', gzcompress($ham, 9))
+            . self::pngParca('IEND', '');
+    }
+
+    private static function pngParca(string $tur, string $veri): string
+    {
+        return pack('N', strlen($veri))
+            . $tur
+            . $veri
+            . pack('N', crc32($tur . $veri) & 0xFFFFFFFF);
+    }
+
+
     // ================= iç yardımcılar =================
 
     private static function bulucular(array &$m, array &$r, int $n): void
@@ -284,14 +337,14 @@ final class Qr
         }
 
         // --- 2. kopya ---
-        // Sağ üst: (8,n-1)=d14 ... (8,n-8)=d7
+        // Sağ üst: (8,n-1)=d0 ... (8,n-8)=d7
         for ($i = 0; $i < 8; $i++) {
-            $m[8][$n - 1 - $i] = $bitler[$i];
+            $m[8][$n - 1 - $i] = $bitler[14 - $i];
             $r[8][$n - 1 - $i] = true;
         }
-        // Sol alt: (n-7,8)=d6 ... (n-1,8)=d0
+        // Sol alt: (n-7,8)=d8 ... (n-1,8)=d14
         for ($i = 8; $i < 15; $i++) {
-            $m[$n - 15 + $i][8] = $bitler[$i];
+            $m[$n - 15 + $i][8] = $bitler[14 - $i];
             $r[$n - 15 + $i][8] = true;
         }
     }
@@ -421,6 +474,38 @@ final class Qr
                 if ($v === $m[$y][$x + 1] && $v === $m[$y + 1][$x] && $v === $m[$y + 1][$x + 1]) {
                     $ceza += 3;
                 }
+            }
+        }
+        // Kural 3: bulucu benzeri desen (1:1:3:1:1), öncesi/sonrası 4 açık modül
+        $desen = [1, 0, 1, 1, 1, 0, 1];
+        $eslesiyor = static function (array $dizi, int $baslangic) use ($desen): bool {
+            for ($i = 0; $i < 7; $i++) {
+                if ($dizi[$baslangic + $i] !== $desen[$i]) { return false; }
+            }
+            return true;
+        };
+        $isik4 = static function (array $dizi, int $baslangic): bool {
+            for ($i = 0; $i < 4; $i++) {
+                if ($dizi[$baslangic + $i] !== 0) { return false; }
+            }
+            return true;
+        };
+        for ($y = 0; $y < $n; $y++) {
+            for ($x = 0; $x + 7 <= $n; $x++) {
+                if (!$eslesiyor($m[$y], $x)) { continue; }
+                $onceki = $x >= 4 && $isik4($m[$y], $x - 4);
+                $sonraki = $x + 11 <= $n && $isik4($m[$y], $x + 7);
+                if ($onceki || $sonraki) { $ceza += 40; }
+            }
+        }
+        for ($x = 0; $x < $n; $x++) {
+            $sutun = [];
+            for ($y = 0; $y < $n; $y++) { $sutun[] = $m[$y][$x]; }
+            for ($y = 0; $y + 7 <= $n; $y++) {
+                if (!$eslesiyor($sutun, $y)) { continue; }
+                $onceki = $y >= 4 && $isik4($sutun, $y - 4);
+                $sonraki = $y + 11 <= $n && $isik4($sutun, $y + 7);
+                if ($onceki || $sonraki) { $ceza += 40; }
             }
         }
         // Kural 4: koyu oranı

@@ -32,10 +32,6 @@ const KameraTara = {
 
   async ac() {
     if (document.getElementById('tara-katman')) return;
-    this.bitti = false;
-    this.mesgul = false;
-    if (this.cerceve) cancelAnimationFrame(this.cerceve);
-    this.cerceve = 0;
     const katman = document.createElement('div');
     katman.id = 'tara-katman';
     katman.innerHTML = `

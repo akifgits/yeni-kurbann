@@ -6,9 +6,6 @@
 
 // API kökü yapılandırılabilir: Capacitor gibi gömülü kabuklarda window.CK_API_KOK
 // (örn. 'https://ornek.com/api') verilir; webde verilmezse '/api' (davranış aynı).
-// Web kullanımında CK_API_KOK tanımlı değilse varsayılan '/api' kullanılır.
-// Gömülü kabuk (webview) kullanacaksa güvenilir kök adresi, core.js
-// yüklenmeden önce CK_API_KOK olarak sabitlenmelidir.
 const API_KOK = (typeof window !== 'undefined' && window.CK_API_KOK) || '/api';
 
 /* ---------------- Oturum ---------------- */
@@ -175,8 +172,7 @@ const Bicim = {
 
   telefon(t) {
     if (!t) return '—';
-    let d = String(t).replace(/\D/g, '').replace(/^90/, '');
-    if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+    const d = String(t).replace(/\D/g, '').replace(/^90/, '');
     if (d.length === 10) {
       return '0' + d.slice(0, 3) + ' ' + d.slice(3, 6) + ' ' + d.slice(6, 8) + ' ' + d.slice(8);
     }

@@ -17,6 +17,10 @@ $api->get('/kesim-planlari/{id}', static function (array $p): array {
     return ['plan' => Slaughter::detay($p['id'])];
 });
 
+$api->put('/kesim-planlari/{id}', static function (array $p, array $govde): array {
+    return ['plan' => Slaughter::duzelt($p['id'], $govde)];
+});
+
 $api->post('/kesim-planlari', static function (array $p, array $govde): array {
     return ['plan' => Slaughter::ekle($govde)];
 });
@@ -58,4 +62,12 @@ $api->post('/dagitim/{id}/teslim', static function (array $p, array $govde): arr
 
 $api->post('/dagitim/{id}/odeme', static function (array $p, array $govde): array {
     return Animals::odemeEkle($p['id'], $govde);
+});
+
+$api->get('/odemeler/{id}/makbuz', static function (array $p): array {
+    return ['makbuz' => Animals::odemeMakbuz($p['id'])];
+});
+
+$api->put('/odemeler/{id}', static function (array $p, array $govde): array {
+    return ['makbuz' => Animals::odemeDuzelt($p['id'], $govde)];
 });

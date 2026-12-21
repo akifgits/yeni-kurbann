@@ -57,8 +57,8 @@ final class Reports
                        FROM regions r
                        LEFT JOIN customers c ON c.region_id = r.id
                        LEFT JOIN shares s ON s.customer_id = c.id
-                       LEFT JOIN animals a ON a.id = s.animal_id AND a.period_id = ?
-                      WHERE 1=1{$ek}
+                       LEFT JOIN animals a ON a.id = s.animal_id
+                      WHERE (s.id IS NULL OR a.period_id = ?){$ek}
                       GROUP BY r.id, r.name
                       HAVING hisse > 0";
         $bolgeler = Db::all($bolgeSql, array_merge([$pid], $p));
@@ -98,8 +98,8 @@ final class Reports
                FROM regions r
                LEFT JOIN customers c ON c.region_id = r.id AND c.is_archived = 0
                LEFT JOIN shares s ON s.customer_id = c.id
-               LEFT JOIN animals a ON a.id = s.animal_id AND a.period_id = ?
-              WHERE 1=1{$ek}
+               LEFT JOIN animals a ON a.id = s.animal_id
+              WHERE (s.id IS NULL OR a.period_id = ?){$ek}
               GROUP BY r.id, r.name",
             array_merge([$d['id']], $p)
         );
@@ -207,16 +207,21 @@ final class Reports
 
         $liste = "SELECT pm.id, pm.paid_at, pm.amount, pm.method, pm.description, pm.receipt_no,
                          c.name AS musteri, r.name AS bolge,
-                         a.tag_no, s.share_no
+                         a.tag_no, s.share_no, u.full_name AS tahsildar
                     FROM payments pm
                     LEFT JOIN customers c ON c.id = pm.customer_id
                     LEFT JOIN regions r ON r.id = c.region_id
                     LEFT JOIN shares s ON s.id = pm.share_id
                     LEFT JOIN animals a ON a.id = s.animal_id
+                    LEFT JOIN users u ON u.id = pm.collected_by
                    {$kosul}
                    ORDER BY pm.paid_at DESC";
 
         $sonuc = Repo::sayfali($sayim, $liste, $params, $q);
+        $sonuc['meta']['toplam_tahsilat'] = (float)Db::val(
+            "SELECT COALESCE(SUM(pm.amount),0) FROM payments pm LEFT JOIN customers c ON c.id = pm.customer_id{$kosul}",
+            $params
+        );
         foreach ($sonuc['items'] as &$i) {
             $i['paid_at_tr'] = Fmt::dateTime($i['paid_at']);
             $i['amount_tr'] = Fmt::money2($i['amount']);

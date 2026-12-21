@@ -234,7 +234,7 @@ Gorunum.musteriler = async function (hedef) {
           const kalan = Number(m.toplam || 0) - Number(m.odenen || 0);
           return `<tr>
             <td><strong>${e(m.name)}</strong></td>
-            <td>${e(Bicim.telefon(m.phone))}</td>
+            <td>${Bicim.telefon(m.phone)}</td>
             <td>${e(m.bolge_adi || '—')}</td>
             <td class="sag">${Bicim.para(m.toplam)}</td>
             <td class="sag">${Bicim.para(m.odenen)}</td>
@@ -300,7 +300,7 @@ async function musteriDetay(id, yenile) {
     arka.querySelector('.modal-govde').innerHTML = `
       <div class="form-izgara" style="margin-bottom:20px">
         <div class="alan"><label>Ad Soyad</label><div><strong>${e(m.name)}</strong></div></div>
-        <div class="alan"><label>Telefon</label><div>${e(Bicim.telefon(m.phone))}</div></div>
+        <div class="alan"><label>Telefon</label><div>${Bicim.telefon(m.phone)}</div></div>
         <div class="alan"><label>Bölge</label><div>${e(m.bolge_adi || '—')}</div></div>
         <div class="alan tam"><label>Adres</label><div>${e(m.address || '—')}</div></div>
       </div>
@@ -597,7 +597,7 @@ async function hisseSatFormu(hayvan, hisseNo, tamam) {
   try { musteriler = (await Api.get('/musteriler', { boy: 200 })).items || []; } catch (e2) {}
 
   const secenek = trSirala(musteriler, 'name')
-    .map(m => `<option value="${e(m.id)}">${e(m.name)} — ${e(Bicim.telefon(m.phone))}</option>`).join('');
+    .map(m => `<option value="${e(m.id)}">${e(m.name)} — ${Bicim.telefon(m.phone)}</option>`).join('');
 
   const arka = Modal.ac(`Hisse Sat — ${hayvan.tag_no} / ${hisseNo}. hisse`, `
     <form id="hs-form">

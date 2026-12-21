@@ -124,7 +124,7 @@ async function etiketGoster(hisseId) {
           <span class="soluk">Kesimhane</span><strong>${e(t.kesimhane || '—')}</strong>
           <span class="soluk">Bölge</span><strong>${e(t.bolge || '—')}</strong>
           <span class="soluk">Alıcı</span><strong>${e(t.alici || '—')}</strong>
-          <span class="soluk">Telefon</span><strong>${e(Bicim.telefon(t.telefon))}</strong>
+          <span class="soluk">Telefon</span><strong>${Bicim.telefon(t.telefon)}</strong>
           <span class="soluk">Adres</span><strong>${e(t.adres || '—')}</strong>
         </div>
       </div>`;

@@ -109,6 +109,14 @@ final class Regions
         if ($kullanici > 0) {
             throw new AppError('Bu bölgeye bağlı kullanıcı var. Önce kullanıcıyı başka bölgeye alın.', 409);
         }
+        // Sürücüler şemada bölgeye CASCADE ile bağlı: koruma olmazsa sessizce silinirler.
+        $surucu = (int)Db::val('SELECT COUNT(*) FROM region_drivers WHERE region_id = ?', [$id]);
+        if ($surucu > 0) {
+            throw new AppError(
+                "Bu bölgede {$surucu} sürücü var. Önce sürücüleri silin.",
+                409
+            );
+        }
 
         Db::exec('DELETE FROM regions WHERE id = ?', [$id]);
         Audit::yaz('bolge_sil', 'regions', $id, [], ['name' => $bolge['name']]);

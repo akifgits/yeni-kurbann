@@ -714,7 +714,7 @@ async function anaSayfaCiz() {
 
   mCiz(`
     <div class="m-sayfa">
-      ${mBaslikHtml('Kurban Takip Mobil', '', '<img class="m-logo" src="icons/icon-192.png" alt="" aria-hidden="true" width="34" height="34">')}
+      ${mBaslikHtml('Kurban Takip Mobil', '', '<img class="m-logo" src="icons/logo.png" alt="" aria-hidden="true" width="34" height="34">')}
       <p class="m-hosgeldin soluk">${e(u.full_name || u.email || '')}${u.role ? ' · ' + e(u.role) : ''}</p>
 
       <section class="kart m-qr-karo" aria-label="QR okutma bilgisi">

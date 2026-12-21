@@ -133,6 +133,10 @@ $api->put('/hayvanlar/{id}', static function (array $p, array $govde): array {
     return ['animal' => Animals::guncelle($p['id'], $govde)];
 });
 
+$api->post('/hayvanlar/{id}/kesim-sirasi', static function (array $p, array $govde): array {
+    return ['animal' => Animals::siraDegistir($p['id'], (string)($govde['yon'] ?? ''))];
+});
+
 $api->delete('/hayvanlar/{id}', static function (array $p): array {
     return Animals::sil($p['id']);
 });
