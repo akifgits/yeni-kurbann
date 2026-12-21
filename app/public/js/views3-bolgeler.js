@@ -8,6 +8,32 @@ Gorunum.bolgeler = async function (hedef) {
     '<button type="button" class="dugme" id="b-excel">↓ Excel indir</button>' +
     '<button type="button" class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>';
 
+  // Başlığın altındaki küçük site QR'ı: dar ekranda metin alta sarar.
+  const SITE_ADRESI = 'https://ckurban.liveblog365.com';
+  const QR_KUTU =
+    '<div class="qr-site-kutu">' +
+      '<img id="qr-site" class="qr-site-gorsel" alt="Site QR kodu" width="88" height="88">' +
+      '<div class="qr-site-yazi">' +
+        '<div class="qr-site-adres">' + e(SITE_ADRESI) + '</div>' +
+        '<div class="soluk kucuk-yazi">Telefonla okutunca site açılır.</div>' +
+      '</div>' +
+    '</div>';
+
+  // QR görseli oturum jetonu ister → fetch + blob (görsel isteği jeton taşıyamaz).
+  async function qrYukle() {
+    const img = hedef.querySelector('#qr-site');
+    if (!img) return;
+    try {
+      const yanit = await fetch(API_KOK + '/qr.png', {
+        headers: { 'Authorization': 'Bearer ' + Oturum.token() }
+      });
+      if (!yanit.ok) return;
+      const url = URL.createObjectURL(await yanit.blob());
+      img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+      img.src = url;
+    } catch (e2) { /* QR alınamazsa adres ve açıklama yine görünür */ }
+  }
+
   async function excelIndir() {
     const dugme = hedef.querySelector('#b-excel');
     if (!dugme || dugme.disabled) return;
@@ -55,15 +81,15 @@ Gorunum.bolgeler = async function (hedef) {
   }
 
   async function ciz() {
-    hedef.innerHTML = sayfaKabuk('Bölgeler', yukleniyorKutu(), UST_DUGMELER);
+    hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + yukleniyorKutu(), UST_DUGMELER);
     try {
       const sonuc = await Api.get('/bolgeler');
       const items = trSirala(sonuc.items || [], 'name');
 
       if (!items.length) {
-        hedef.innerHTML = sayfaKabuk('Bölgeler', bosKutu('Henüz bölge yok.'), UST_DUGMELER);
+        hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + bosKutu('Henüz bölge yok.'), UST_DUGMELER);
       } else {
-        hedef.innerHTML = sayfaKabuk('Bölgeler', `
+        hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + `
           <div class="kpi-izgara">
             ${items.map(b => `
               <div class="kart" style="margin:0">
@@ -92,6 +118,8 @@ Gorunum.bolgeler = async function (hedef) {
           UST_DUGMELER);
       }
 
+      qrYukle();
+
       const yeniDugme = hedef.querySelector('#b-yeni');
       if (yeniDugme) yeniDugme.addEventListener('click', () => bolgeFormu(null, ciz));
       const excelDugme = hedef.querySelector('#b-excel');
@@ -116,7 +144,8 @@ Gorunum.bolgeler = async function (hedef) {
         });
       });
     } catch (hata) {
-      hedef.innerHTML = sayfaKabuk('Bölgeler', bosKutu(hata.message));
+      hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + bosKutu(hata.message));
+      qrYukle();
     }
   }
 

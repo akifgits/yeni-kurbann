@@ -95,6 +95,17 @@ t('Excel yazma yetkisi istemez: muhasebe bölge yönetemez ama listeyi görür',
     esit(true, menudeGorunur('muhasebe', 'regions'));
 });
 
+echo "\n[Matris] Bölgeler sayfası site QR'ı (okuma)\n";
+t('QR görselini üç rol de görebilir (Bölgeler menüsü ortak)', function () {
+    foreach (['admin', 'muhasebe', 'saha'] as $rol) {
+        esit(true, menudeGorunur($rol, 'regions'));
+    }
+});
+t('QR görseli yazma yetkisi istemez', function () {
+    esit(false, yazabilirMi('muhasebe', 'bolge'));
+    esit(true, menudeGorunur('muhasebe', 'regions'));
+});
+
 echo "\n[Matris] Müşteri\n";
 t('admin müşteri ekler/düzenler', fn() => esit(true, yazabilirMi('admin', 'musteri')));
 t('muhasebe müşteri düzenler', fn() => esit(true, yazabilirMi('muhasebe', 'musteri')));

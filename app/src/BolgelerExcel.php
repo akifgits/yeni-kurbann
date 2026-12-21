@@ -2,7 +2,11 @@
 declare(strict_types=1);
 
 /**
- * Bölge listesini gerçek XLSX (OOXML) olarak üretir.
+ * Bölge-müşteri listesini gerçek XLSX (OOXML) olarak üretir.
+ *
+ * Satırlar Regions::musteriSatirlari() çıktısıdır: her müşteri en az bir
+ * satırdır; hissesi olan müşteri her hisse için ayrı satır gelir, hissesi
+ * olmayan müşterinin hisse kolonları boş kalır.
  *
  * DagitimExcel ile aynı teknik: depolamalı (stored) ZIP el ile yazılır
  * (Xlsx::zipDeposu); QR görseli drawing parçasıyla hücreye gömülür.
@@ -20,16 +24,19 @@ final class BolgelerExcel
     public const QR_MODUL = 4;
 
     /** Kolon başlıkları (sıra sözleşmeyle sabittir) */
-    private const KOLONLAR = ['Sıra', 'Bölge', 'Sürücü Sayısı', 'Müşteri Sayısı', 'Sürücüler', 'QR'];
+    private const KOLONLAR = [
+        'Bölge', 'Müşteri', 'Telefon', 'Adres', 'Küpe No',
+        'Hisse No', 'Aşama', 'Fiyat', 'Ödenen', 'Kalan',
+    ];
 
     /**
      * Kolon genişlikleri (birim: yaklaşık karakter genişliği).
-     * Son kolon (QR): 20,43 birim ≈ 148 px (genişlik × 7 + 5); QR satırı da
+     * Son kolon (J): 20,43 birim ≈ 148 px (genişlik × 7 + 5); QR satırı da
      * 112 pt ≈ 149 px olduğu için 148 px'lik QR karesi bozulmadan sığar.
      */
-    private const GENISLIKLER = [6, 30, 14, 14, 40, 20.43];
+    private const GENISLIKLER = [18, 26, 15, 40, 12, 9, 22, 12, 12, 20.43];
 
-    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F'];
+    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J'];
 
     /** QR satırı yüksekliği (pt); 148 px görsel 111 pt'dir, küçük pay bırakılır */
     private const QR_SATIR_PT = 112;
@@ -37,17 +44,21 @@ final class BolgelerExcel
     /** 1 px = 9525 EMU (914400 EMU/inç ÷ 96 px/inç) */
     private const EMU_PER_PX = 9525;
 
+    /** Para hücreleri için styles.xml'deki özel sayı biçimi kimliği */
+    private const PARA_BICIM = 164;
+
     /**
-     * Bölgeleri XLSX bayt dizisine çevirir.
+     * Bölge-müşteri satırlarını XLSX bayt dizisine çevirir.
      *
-     * @param array<int, array<string, mixed>> $bolgeler Regions::liste() satırları:
-     *        name, suruculer (dizi), musteri_sayisi.
+     * @param array<int, array<string, mixed>> $satirlar Regions::musteriSatirlari()
+     *        satırları: bolge, musteri, phone, address, tag_no, share_no,
+     *        stage, price, paid_amount, kalan.
      */
-    public static function uret(array $bolgeler): string
+    public static function uret(array $satirlar): string
     {
-        $bolgeler = array_values($bolgeler);
-        $qrSatir = count($bolgeler) + 2;      // 1. satır başlık; QR verilerin altında
-        $sonSatir = max(1, $qrSatir);
+        $satirlar = array_values($satirlar);
+        $veriSon = count($satirlar) + 1;   // 1. satır başlık
+        $qrSatir = $veriSon + 1;           // QR verilerin altında
 
         // ---- QR görseli ----
         $qrPng = Qr::png(self::SITE_ADRESI, self::QR_MODUL);
@@ -71,32 +82,32 @@ final class BolgelerExcel
             ))
             . '</row>';
 
-        foreach ($bolgeler as $idx => $b) {
-            $no = $idx + 1;
-            $r = $no + 1;
-            $suruculer = isset($b['suruculer']) && is_array($b['suruculer']) ? $b['suruculer'] : [];
-            $surucuAdlari = [];
-            foreach ($suruculer as $s) {
-                $ad = trim((string)($s['name'] ?? ''));
-                if ($ad !== '') {
-                    $surucuAdlari[] = $ad;
-                }
+        foreach ($satirlar as $idx => $s) {
+            $r = $idx + 2;
+            $xml = '<row r="' . $r . '">'
+                . self::metinHucre('A' . $r, (string)($s['bolge'] ?? ''))
+                . self::metinHucre('B' . $r, (string)($s['musteri'] ?? ''))
+                . self::metinHucre('C' . $r, (string)($s['phone'] ?? ''))
+                . self::metinHucre('D' . $r, (string)($s['address'] ?? ''));
+
+            // Hissesi olmayan müşteride E-J hiç yazılmaz (hisse kolonları boş).
+            if (isset($s['share_no']) && $s['share_no'] !== null) {
+                $xml .= self::metinHucre('E' . $r, (string)($s['tag_no'] ?? ''));
+                $xml .= self::sayiHucre('F' . $r, (int)$s['share_no']);
+                $xml .= self::metinHucre('G' . $r, self::asamaEtiketi((string)($s['stage'] ?? '')));
+                $xml .= self::paraHucre('H' . $r, $s['price'] ?? null);
+                $xml .= self::paraHucre('I' . $r, $s['paid_amount'] ?? null);
+                $xml .= self::paraHucre('J' . $r, $s['kalan'] ?? null);
             }
 
-            $satirXml[] = '<row r="' . $r . '">'
-                . '<c r="A' . $r . '"><v>' . $no . '</v></c>'
-                . self::metinHucre('B' . $r, (string)($b['name'] ?? ''))
-                . '<c r="C' . $r . '"><v>' . count($suruculer) . '</v></c>'
-                . '<c r="D' . $r . '"><v>' . (int)($b['musteri_sayisi'] ?? 0) . '</v></c>'
-                . self::metinHucre('E' . $r, implode('; ', $surucuAdlari))
-                . '</row>';
+            $satirXml[] = $xml . '</row>';
         }
 
-        // Son satır: QR kod (görsel F sütununa çizimle yerleştirilir)
+        // Son satır: QR kod (görsel J sütununa çizimle yerleştirilir)
         $satirXml[] = '<row r="' . $qrSatir . '" ht="' . self::QR_SATIR_PT . '" customHeight="1">'
             . self::metinHucre('A' . $qrSatir, 'Site')
             . self::metinHucre('B' . $qrSatir, self::SITE_ADRESI)
-            . self::metinHucre('C' . $qrSatir, "Telefonla okutunca site açılır.")
+            . self::metinHucre('C' . $qrSatir, 'Telefonla okutunca site açılır.')
             . '</row>';
 
         $colsXml = '';
@@ -106,24 +117,29 @@ final class BolgelerExcel
                 . '" customWidth="1"/>';
         }
 
+        $filtreXml = count($satirlar) > 0 ? '<autoFilter ref="A1:J' . $veriSon . '"/>' : '';
+
         $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<dimension ref="A1:F' . $sonSatir . '"/>'
-            . '<sheetViews><sheetView workbookViewId="0"/></sheetViews>'
+            . '<dimension ref="A1:J' . $qrSatir . '"/>'
+            . '<sheetViews><sheetView workbookViewId="0">'
+            . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
+            . '</sheetView></sheetViews>'
             . '<sheetFormatPr defaultRowHeight="15"/>'
             . '<cols>' . $colsXml . '</cols>'
             . '<sheetData>' . implode('', $satirXml) . '</sheetData>'
+            . $filtreXml
             . '<drawing r:id="rId1"/>'
             . '</worksheet>';
 
-        // ---- çizim (drawing) parçası: tek görsel, F sütununda QR satırı ----
+        // ---- çizim (drawing) parçası: tek görsel, J sütununda QR satırı ----
         $drawingXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing"'
             . ' xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
             . '<xdr:oneCellAnchor>'
-            . '<xdr:from><xdr:col>5</xdr:col><xdr:colOff>0</xdr:colOff>'
+            . '<xdr:from><xdr:col>9</xdr:col><xdr:colOff>0</xdr:colOff>'
             . '<xdr:row>' . ($qrSatir - 1) . '</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from>'
             . '<xdr:ext cx="' . $cx . '" cy="' . $cy . '"/>'
             . '<xdr:pic><xdr:nvPicPr>'
@@ -177,6 +193,9 @@ final class BolgelerExcel
                 . '</Relationships>',
             'xl/styles.xml' => '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
                 . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
+                . '<numFmts count="1">'
+                . '<numFmt numFmtId="' . self::PARA_BICIM . '" formatCode="#,##0.00&quot; ₺&quot;"/>'
+                . '</numFmts>'
                 . '<fonts count="2">'
                 . '<font><sz val="11"/><name val="Calibri"/></font>'
                 . '<font><b/><sz val="11"/><name val="Calibri"/></font>'
@@ -187,9 +206,10 @@ final class BolgelerExcel
                 . '</fills>'
                 . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
                 . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-                . '<cellXfs count="2">'
+                . '<cellXfs count="3">'
                 . '<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
                 . '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+                . '<xf numFmtId="' . self::PARA_BICIM . '" fontId="0" fillId="0" borderId="0" xfId="0" applyNumberFormat="1"/>'
                 . '</cellXfs>'
                 . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>'
                 . '</styleSheet>',
@@ -199,6 +219,18 @@ final class BolgelerExcel
         ];
 
         return Xlsx::zipDeposu($parcalar);
+    }
+
+    /** Aşama kodunu kullanıcı diliyle yazar (Slaughter yüklüyse ortak tabloyu kullanır) */
+    private static function asamaEtiketi(string $stage): string
+    {
+        if ($stage === '') {
+            return '';
+        }
+        if (class_exists('Slaughter') && isset(Slaughter::ASAMA_ETIKET[$stage])) {
+            return Slaughter::ASAMA_ETIKET[$stage];
+        }
+        return $stage;
     }
 
     /** PNG IHDR'dan genişlik (QR karesi olduğu için yükseklik de aynıdır) */
@@ -216,5 +248,25 @@ final class BolgelerExcel
     {
         return '<c r="' . $ref . '" t="inlineStr"' . ($kalin ? ' s="1"' : '')
             . '><is><t xml:space="preserve">' . Xlsx::kacir($deger) . '</t></is></c>';
+    }
+
+    /** Sayı hücresi; boş değerde hücre hiç yazılmaz */
+    private static function sayiHucre(string $ref, ?int $deger): string
+    {
+        if ($deger === null) {
+            return '';
+        }
+        return '<c r="' . $ref . '"><v>' . $deger . '</v></c>';
+    }
+
+    /** Para hücresi (iki ondalık, TL biçimli); boş değerde hücre hiç yazılmaz */
+    private static function paraHucre(string $ref, mixed $deger): string
+    {
+        if ($deger === null || $deger === '') {
+            return '';
+        }
+        return '<c r="' . $ref . '" s="2"><v>'
+            . number_format((float)$deger, 2, '.', '')
+            . '</v></c>';
     }
 }

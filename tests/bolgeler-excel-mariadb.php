@@ -16,8 +16,9 @@ declare(strict_types=1);
  * Hiçbir değer (host/kullanıcı/şifre/bilet/anahtar) ekrana basılmaz.
  *
  * Doğrulananlar: yetkisiz çağrı reddi; admin/muhasebe 200; saha kapsamı;
+ * müşteri satırları (hisseli + hissesiz), kolon başlıkları, sıralama;
  * XLSX başlıkları; ZIP imzası; QR PNG'si (boyut + içerik birebir);
- * drawing parçası ve sayfa bağlantısı.
+ * site QR ucu; drawing parçası ve sayfa bağlantısı.
  */
 
 $kok = dirname(__DIR__) . '/app/src';
@@ -299,6 +300,35 @@ function pngBoyut(string $png): array
     return [(int)$v['genislik'], (int)$v['yukseklik']];
 }
 
+/** Sayfa XML'inde verilen metni içeren <row ...>...</row> parçasını döndürür. */
+function satirBul(string $sheet, string $metin): ?string
+{
+    foreach (explode('</row>', $sheet) as $parca) {
+        if (str_contains($parca, $metin)) {
+            return $parca;
+        }
+    }
+    return null;
+}
+
+/** Satırdaki sayısal hücrenin ham değeri (yoksa null). */
+function hucreSayi(string $satir, string $kolon): ?string
+{
+    if (!preg_match('/<c r="' . $kolon . '\d+"[^>]*><v>([^<]*)<\/v><\/c>/', $satir, $m)) {
+        return null;
+    }
+    return $m[1];
+}
+
+/** Satırdaki metin hücresinin çözülmüş değeri (yoksa null). */
+function hucreMetin(string $satir, string $kolon): ?string
+{
+    if (!preg_match('/<c r="' . $kolon . '\d+"[^>]*><is><t[^>]*>([^<]*)<\/t><\/is><\/c>/', $satir, $m)) {
+        return null;
+    }
+    return html_entity_decode($m[1], ENT_QUOTES | ENT_XML1, 'UTF-8');
+}
+
 // ---------------------------------------------------------------------------
 // ANA KİP
 // ---------------------------------------------------------------------------
@@ -347,6 +377,13 @@ $sahaId = null;
 $bolgeAId = null;
 $bolgeBId = null;
 $musteriId = null;
+$musteri2Id = null;
+$musteriBId = null;
+$donemId = null;
+$hayvanAId = null;
+$hayvanBId = null;
+$hisseAId = null;
+$hisseBId = null;
 $biletAdmin = null;
 $biletMuhasebe = null;
 $biletSaha = null;
@@ -354,6 +391,14 @@ $adminSifre = bin2hex(random_bytes(8));
 $bolgeA = null;
 $bolgeB = null;
 $surucuAdi = null;
+$kupeA = null;
+$kupeB = null;
+$musteriA1 = null;
+$musteriA2 = null;
+$musteriB1 = null;
+$telefonA = null;
+$telefonA2 = null;
+$adresA = null;
 $sunucu = null;
 
 $gecici = rtrim((string)(getenv('TEMP') ?: sys_get_temp_dir()), '\\/')
@@ -382,10 +427,67 @@ try {
         [Db::uuid(), $bolgeAId, 'Sürücü İki ' . $damga]
     );
 
+    // Dönem + hayvan + hisse: Excel'de hisseli müşteri satırı doğrulansın.
+    $donemId = Db::uuid();
+    do {
+        $testYili = random_int(2000, 2100);
+    } while ((int)Db::val('SELECT COUNT(*) FROM periods WHERE year = ?', [$testYili]) > 0);
+    Db::exec(
+        'INSERT INTO periods (id, name, year, is_active) VALUES (?,?,?,0)',
+        [$donemId, 'Excel Test Dönemi ' . $damga, $testYili]
+    );
+
+    $kupeA = 'KUPE-A-' . $damga;
+    $kupeB = 'KUPE-B-' . $damga;
+    $hayvanAId = Db::uuid();
+    $hayvanBId = Db::uuid();
+    Db::exec(
+        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price)
+         VALUES (?,?,'KBAS',?,1,1500.50)",
+        [$hayvanAId, $donemId, $kupeA]
+    );
+    Db::exec(
+        "INSERT INTO animals (id, period_id, type, tag_no, share_count, sale_price)
+         VALUES (?,?,'KBAS',?,1,2000.00)",
+        [$hayvanBId, $donemId, $kupeB]
+    );
+
+    // Aynı bölgede iki müşteri (biri hisseli, biri hissesiz) + B bölgesinde bir müşteri.
+    // Adlar bilerek ters: sıralama müşteri adına göre doğrulansın.
+    $musteriA1 = 'B Müşteri Hisseli ' . $damga;
+    $musteriA2 = 'A Müşteri Hissesiz ' . $damga;
+    $musteriB1 = 'A Müşteri B Bölge ' . $damga;
+    $telefonA = '05551110001';
+    $telefonA2 = '05551110002';
+    $adresA = 'Test Mahallesi 1. Sokak No:1 ' . $damga;
+
     $musteriId = Db::uuid();
     Db::exec(
+        'INSERT INTO customers (id, name, phone, address, region_id) VALUES (?,?,?,?,?)',
+        [$musteriId, $musteriA1, $telefonA, $adresA, $bolgeAId]
+    );
+    $musteri2Id = Db::uuid();
+    Db::exec(
+        'INSERT INTO customers (id, name, phone, region_id) VALUES (?,?,?,?)',
+        [$musteri2Id, $musteriA2, $telefonA2, $bolgeAId]
+    );
+    $musteriBId = Db::uuid();
+    Db::exec(
         'INSERT INTO customers (id, name, region_id) VALUES (?,?,?)',
-        [$musteriId, 'Excel Test Müşteri ' . $damga, $bolgeAId]
+        [$musteriBId, $musteriB1, $bolgeBId]
+    );
+
+    $hisseAId = Db::uuid();
+    Db::exec(
+        "INSERT INTO shares (id, animal_id, share_no, customer_id, price, paid_amount, stage)
+         VALUES (?,?,1,?,1500.50,500.25,'DagitimBolgesineVerildi')",
+        [$hisseAId, $hayvanAId, $musteriId]
+    );
+    $hisseBId = Db::uuid();
+    Db::exec(
+        "INSERT INTO shares (id, animal_id, share_no, customer_id, price, paid_amount, stage)
+         VALUES (?,?,1,?,2000.00,2000.00,'TeslimEdildi')",
+        [$hisseBId, $hayvanBId, $musteriBId]
     );
 
     $adminId = Db::uuid();
@@ -447,10 +549,11 @@ try {
         [hash('sha256', $biletSaha), $sahaId, 'bolge-excel-saha']
     );
 
-    echo "  · İki bölge, iki sürücü, bir müşteri ve üç oturum bileti eklendi.\n";
+    echo "  · İki bölge, iki sürücü, üç müşteri (bir hisseli + bir hissesiz), iki hisse ve üç oturum bileti eklendi.\n";
 
     $sunucu = sunucuBaslat($gecici);
     $adres = 'http://127.0.0.1:' . $sunucu['port'] . '/api/regions/excel';
+    $qrAdres = 'http://127.0.0.1:' . $sunucu['port'] . '/api/qr.png';
     echo "  · Test HTTP sunucusu hazır (yalnız 127.0.0.1).\n";
 
     // ---------------------------------------------------------------
@@ -462,6 +565,24 @@ try {
     });
     t('oturumsuz çağrı XLSX gövdesi döndürmez', function () use ($oturumsuz): void {
         esit(false, str_starts_with($oturumsuz['govde'], "PK\x03\x04"));
+    });
+
+    // ---------------------------------------------------------------
+    echo "\n[Site QR Ucu]\n";
+
+    $qrOturumsuz = httpIste($qrAdres, null);
+    t('QR ucu oturumsuz 401/403 döner', function () use ($qrOturumsuz): void {
+        esit(true, in_array($qrOturumsuz['durum'], [401, 403], true), 'durum: ' . $qrOturumsuz['durum']);
+    });
+
+    $qrYanit = httpIste($qrAdres, $biletAdmin);
+    t('QR ucu admin oturumla 200 ve image/png döner', function () use ($qrYanit): void {
+        esit(200, $qrYanit['durum']);
+        esit('image/png', baslikBul($qrYanit, 'Content-Type'));
+        esit(true, str_contains((string)baslikBul($qrYanit, 'Cache-Control'), 'no-store'));
+    });
+    t('QR PNG tam olarak site adresinin QR\'ı', function () use ($qrYanit, $SITE): void {
+        esit(Qr::png($SITE, 8, 4), $qrYanit['govde']);
     });
 
     // ---------------------------------------------------------------
@@ -544,10 +665,52 @@ try {
     $drawingRels = (string)($parcalar['xl/drawings/_rels/drawing1.xml.rels'] ?? '');
     $sheetRels = (string)($parcalar['xl/worksheets/_rels/sheet1.xml.rels'] ?? '');
 
-    t('sayfa iki bölgeyi ve sürücü adını içerir', function () use ($sheet, $bolgeA, $bolgeB, $surucuAdi): void {
+    t('sayfa iki bölgeyi ve üç müşteriyi içerir', function () use ($sheet, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1): void {
         esit(true, str_contains($sheet, (string)$bolgeA));
         esit(true, str_contains($sheet, (string)$bolgeB));
-        esit(true, str_contains($sheet, (string)$surucuAdi));
+        esit(true, str_contains($sheet, (string)$musteriA1));
+        esit(true, str_contains($sheet, (string)$musteriA2));
+        esit(true, str_contains($sheet, (string)$musteriB1));
+    });
+    t('Excel kolon başlıkları sözleşmeye uyar', function () use ($sheet): void {
+        foreach (['Bölge', 'Müşteri', 'Telefon', 'Adres', 'Küpe No', 'Hisse No', 'Aşama', 'Fiyat', 'Ödenen', 'Kalan'] as $ad) {
+            esit(true, str_contains($sheet, '>' . $ad . '<'), $ad);
+        }
+        esit(true, str_contains($sheet, '<dimension ref="A1:J'));
+    });
+    t('hisseli müşteri satırı küpe, hisse, aşama ve tutarları taşır', function () use ($sheet, $musteriA1, $kupeA, $telefonA, $adresA): void {
+        $satir = satirBul($sheet, (string)$musteriA1);
+        esit(true, $satir !== null, 'müşteri satırı yok');
+        esit($kupeA, hucreMetin($satir, 'E'));
+        esit('1', hucreSayi($satir, 'F'));
+        esit('Dağıtım Bölgesine Verildi', hucreMetin($satir, 'G'));
+        esit('1500.50', hucreSayi($satir, 'H'));
+        esit('500.25', hucreSayi($satir, 'I'));
+        esit('1000.25', hucreSayi($satir, 'J'));
+        esit($telefonA, hucreMetin($satir, 'C'));
+        esit($adresA, hucreMetin($satir, 'D'));
+    });
+    t('hissesi olmayan müşteri de görünür, hisse kolonları boş', function () use ($sheet, $musteriA2, $telefonA2): void {
+        $satir = satirBul($sheet, (string)$musteriA2);
+        esit(true, $satir !== null, 'müşteri satırı yok');
+        esit($telefonA2, hucreMetin($satir, 'C'));
+        esit(false, (bool)preg_match('/<c r="[E-J]\d+"/', $satir), 'hisse kolonu dolu');
+    });
+    t('sıralama: bölge, sonra müşteri adı', function () use ($sheet, $musteriA1, $musteriA2, $musteriB1): void {
+        $pA1 = strpos($sheet, (string)$musteriA1);
+        $pA2 = strpos($sheet, (string)$musteriA2);
+        $pB1 = strpos($sheet, (string)$musteriB1);
+        esit(true, $pA1 !== false && $pA2 !== false && $pB1 !== false);
+        esit(true, $pA2 < $pA1, 'aynı bölgede müşteri adı sıralı değil');
+        esit(true, $pA1 < $pB1, 'bölge sırası değil');
+    });
+    t('QR açıklaması son satırda', function () use ($sheet): void {
+        $aciklama = satirBul($sheet, 'Telefonla okutunca site açılır.');
+        esit(true, $aciklama !== null, 'açıklama yok');
+        preg_match_all('/<row r="(\d+)"/', $sheet, $m);
+        $sonSatir = max(array_map('intval', $m[1]));
+        preg_match('/<row r="(\d+)"/', (string)$aciklama, $am);
+        esit($sonSatir, (int)$am[1]);
     });
     t('sayfada site adresi metni var', function () use ($sheet, $SITE): void {
         esit(true, str_contains($sheet, $SITE));
@@ -581,11 +744,17 @@ try {
     t('saha oturumu 200 alır', function () use ($sahaYanit): void {
         esit(200, $sahaYanit['durum']);
     });
-    t('saha Excel\'inde yalnız kendi bölgesi var', function () use ($sahaYanit, $bolgeA, $bolgeB): void {
+    t('saha Excel\'inde yalnız kendi bölgesi ve müşterileri var', function () use (
+        $sahaYanit, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1, $kupeB
+    ): void {
         $sahaParcalar = zipOku($sahaYanit['govde']);
         $sahaSheet = (string)($sahaParcalar['xl/worksheets/sheet1.xml'] ?? '');
         esit(true, str_contains($sahaSheet, (string)$bolgeA));
         esit(false, str_contains($sahaSheet, (string)$bolgeB));
+        esit(true, str_contains($sahaSheet, (string)$musteriA1));
+        esit(true, str_contains($sahaSheet, (string)$musteriA2));
+        esit(false, str_contains($sahaSheet, (string)$musteriB1));
+        esit(false, str_contains($sahaSheet, (string)$kupeB));
     });
 
     // ---------------------------------------------------------------
@@ -600,6 +769,11 @@ try {
         $metin = (string)json_encode($kayit, JSON_UNESCAPED_UNICODE);
         esit(false, str_contains($metin, (string)$biletAdmin));
         esit(false, str_contains($metin, $adminSifre));
+    });
+    t('denetim kaydı müşteri adı/telefonu taşımıyor', function () use ($kayit, $musteriA1, $telefonA): void {
+        $metin = (string)json_encode($kayit, JSON_UNESCAPED_UNICODE);
+        esit(false, str_contains($metin, (string)$musteriA1));
+        esit(false, str_contains($metin, (string)$telefonA));
     });
 } catch (Throwable $e) {
     $kaldi++;
@@ -620,15 +794,30 @@ try {
                 Db::exec('DELETE FROM users WHERE id = ?', [$uid]);
             }
         }
-        if (is_string($musteriId)) {
-            Db::exec('DELETE FROM customers WHERE id = ?', [$musteriId]);
+        foreach ([$hisseAId, $hisseBId] as $sid) {
+            if (is_string($sid)) {
+                Db::exec('DELETE FROM shares WHERE id = ?', [$sid]);
+            }
+        }
+        foreach ([$hayvanAId, $hayvanBId] as $aid) {
+            if (is_string($aid)) {
+                Db::exec('DELETE FROM animals WHERE id = ?', [$aid]);
+            }
+        }
+        if (is_string($donemId)) {
+            Db::exec('DELETE FROM periods WHERE id = ?', [$donemId]);
+        }
+        foreach ([$musteriId, $musteri2Id, $musteriBId] as $cid) {
+            if (is_string($cid)) {
+                Db::exec('DELETE FROM customers WHERE id = ?', [$cid]);
+            }
         }
         foreach ([$bolgeAId, $bolgeBId] as $bid) {
             if (is_string($bid)) {
                 Db::exec('DELETE FROM regions WHERE id = ?', [$bid]);
             }
         }
-        echo "  · Tohum satırları silindi (sessions/users → customers → regions).\n";
+        echo "  · Tohum satırları silindi (sessions/users → shares → animals → periods → customers → regions).\n";
     } catch (Throwable $e) {
         echo '  ✗ Temizlik hatası: ' . guvenliMesaj($e->getMessage()) . "\n";
     }

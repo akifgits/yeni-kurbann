@@ -703,6 +703,40 @@ table.tablo .soluk { color: var(--metin-soluk); }
   .modal-govde, .modal-baslik, .modal-alt { padding: var(--bos4); }
 }
 
+/* ---------------- Bölgeler: site QR'ı ---------------- */
+
+.qr-site-kutu {
+  display: flex;
+  align-items: center;
+  gap: var(--bos3);
+  flex-wrap: wrap;
+  background: var(--beyaz);
+  border: 1px solid var(--cizgi);
+  border-radius: var(--yaricap);
+  box-shadow: var(--golge);
+  padding: 10px 12px;
+  margin-bottom: var(--bos4);
+}
+
+.qr-site-gorsel {
+  width: 88px;
+  height: 88px;
+  flex: 0 0 auto;
+  image-rendering: pixelated;
+  background: #fff;
+  border: 1px solid var(--cizgi);
+  border-radius: 6px;
+  padding: 4px;
+  box-sizing: content-box;
+}
+
+.qr-site-yazi { flex: 1 1 220px; min-width: 0; }
+.qr-site-adres { font-weight: 600; font-size: 13.5px; overflow-wrap: anywhere; }
+
+@media (max-width: 560px) {
+  .qr-site-gorsel { width: 72px; height: 72px; }
+}
+
 /* ---------------- Hisse QR etiketi ---------------- */
 
 .qr-pencere { text-align: center; }

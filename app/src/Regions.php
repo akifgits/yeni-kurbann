@@ -31,6 +31,55 @@ final class Regions
         return $satirlar;
     }
 
+    /**
+     * Bölgeler Excel'i için düz müşteri-hisse listesi.
+     *
+     * TEK birleşik sorgu: bölge + müşteri + (varsa) hisse/hayvan. Hissesi
+     * olmayan müşteri LEFT JOIN sayesinde yine bir satır olarak gelir.
+     * Yetki: Auth::scope('c.region_id') → saha yalnız kendi bölgesini görür.
+     *
+     * Arşivlenmiş müşteri listeye girmez (uygulamanın müşteri listesiyle aynı
+     * varsayılan). Sıralama PHP'de Türkçe alfabeye göre: bölge, sonra müşteri;
+     * aynı müşterinin hisseleri sorgunun küpe/hisse sırasını korur (usort
+     * PHP 8'de kararlıdır).
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public static function musteriSatirlari(): array
+    {
+        [$ek, $p] = Auth::scope('c.region_id');
+
+        $satirlar = Db::all(
+            'SELECT r.name AS bolge,
+                    c.name AS musteri,
+                    c.phone,
+                    c.address,
+                    a.tag_no,
+                    s.share_no,
+                    s.stage,
+                    s.price,
+                    s.paid_amount,
+                    (s.price - s.paid_amount) AS kalan
+               FROM customers c
+               JOIN regions r ON r.id = c.region_id
+               LEFT JOIN shares s ON s.customer_id = c.id
+               LEFT JOIN animals a ON a.id = s.animal_id
+              WHERE c.is_archived = 0' . $ek . '
+              ORDER BY r.name, c.name, a.tag_no, s.share_no',
+            $p
+        );
+
+        usort($satirlar, static function (array $x, array $y): int {
+            $k = strcmp(Tr::sortKey((string)$x['bolge']), Tr::sortKey((string)$y['bolge']));
+            if ($k !== 0) {
+                return $k;
+            }
+            return strcmp(Tr::sortKey((string)$x['musteri']), Tr::sortKey((string)$y['musteri']));
+        });
+
+        return $satirlar;
+    }
+
     public static function detay(string $id): array
     {
         $r = Repo::bulVeya404('regions', $id, 'id');
