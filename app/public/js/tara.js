@@ -16,14 +16,21 @@ const KameraTara = {
   destekKontrol() {
     if (!window.isSecureContext) return 'guvenliBaglantiYok';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'kameraApiYok';
-    if (!('BarcodeDetector' in window)) return 'apiYok';
+    // BarcodeDetector yoksa canlı yedek QrOku ile yapılır (iOS Safari).
+    if (!('BarcodeDetector' in window) && !this.qrOkuVarMi()) return 'apiYok';
     return '';
+  },
+
+  /** Saf JS çözücü yüklü mü? */
+  qrOkuVarMi() {
+    return typeof QrOku !== 'undefined' && QrOku
+      && typeof QrOku.goruntuVerisiCoz === 'function';
   },
 
   /** Fotoğraf yedeği hangi yolla okunabilir? 'barcode' | 'qr-oku' | '' */
   fotoYolu() {
     if ('BarcodeDetector' in window) return 'barcode';
-    if (typeof QrOku !== 'undefined' && QrOku && typeof QrOku.goruntuVerisiCoz === 'function') return 'qr-oku';
+    if (this.qrOkuVarMi()) return 'qr-oku';
     return '';
   },
 
@@ -45,6 +52,7 @@ const KameraTara = {
     this.mesgul = false;
     this.cerceve = 0;
     this.hataSayisi = 0;
+    this.sonKare = 0;
 
     const katman = document.createElement('div');
     katman.id = 'tara-katman';
@@ -92,7 +100,7 @@ const KameraTara = {
     }
     if (sorun === 'apiYok') {
       videoyuGizle();
-      mesaj('Bu tarayıcıda canlı kamera taraması yok (iPhone\'da normal). "Fotoğraf Çekerek Tara" ile etiketin fotoğrafını çekin.');
+      mesaj('Bu tarayıcıda canlı kamera taraması yok. "Fotoğraf Çekerek Tara" ile etiketin fotoğrafını çekin.');
       return;
     }
 
@@ -115,6 +123,32 @@ const KameraTara = {
   },
 
   async dongu(video, mesaj, sonuc) {
+    // BarcodeDetector gerçekten QR destekliyorsa mevcut yol (Android) aynen.
+    if ('BarcodeDetector' in window && await this.barkodQrDestekliyor()) {
+      this.donguBarkod(video, mesaj, sonuc);
+      return;
+    }
+    // iOS Safari: BarcodeDetector yok (ya da QR desteklemiyor) → kare yedeği.
+    if (this.qrOkuVarMi()) {
+      this.donguKare(video, mesaj, sonuc);
+      return;
+    }
+    mesaj('Bu tarayıcı canlı kamera taramasını desteklemiyor. "Fotoğraf Çekerek Tara" ile deneyin.');
+    this.durdur();
+  },
+
+  /** BarcodeDetector QR biçimini gerçekten destekliyor mu? Bilinmiyorsa true. */
+  async barkodQrDestekliyor() {
+    try {
+      if (typeof BarcodeDetector.getSupportedFormats === 'function') {
+        const bicimler = await BarcodeDetector.getSupportedFormats();
+        if (Array.isArray(bicimler)) return bicimler.includes('qr_code');
+      }
+    } catch (e) { /* sorgulanamıyorsa mevcut yol korunur */ }
+    return true;
+  },
+
+  async donguBarkod(video, mesaj, sonuc) {
     let dedektor;
     try {
       dedektor = this.dedektorAl();
@@ -149,6 +183,70 @@ const KameraTara = {
       this.cerceve = requestAnimationFrame(adim);
     };
     this.cerceve = requestAnimationFrame(adim);
+  },
+
+  /**
+   * BarcodeDetector olmayan tarayıcılarda (iOS Safari) canlı yedek:
+   * video karesi küçük tuvale çizilir, QrOku ile çözülür. Kare aralığı
+   * sınırlıdır (400 ms); döngü requestAnimationFrame ile ilerler, böylece
+   * çözümleme arasında arayüz nefes alır.
+   */
+  donguKare(video, mesaj, sonuc) {
+    const ARALIK_MS = 400; // 300-500 ms aralığı: pil ve arayüz dengesi
+    if (!this.sonKare) this.sonKare = 0;
+    const adim = async () => {
+      if (this.bitti) return;
+      const simdi = Date.now();
+      if (video.readyState >= 2 && video.videoWidth > 0
+          && !this.mesgul && simdi - this.sonKare >= ARALIK_MS) {
+        this.mesgul = true;
+        this.sonKare = simdi;
+        try {
+          const veri = this.videoVerisi(video);
+          if (veri) {
+            this.hataSayisi = 0;
+            const raw = QrOku.goruntuVerisiCoz(veri);
+            if (raw) {
+              this.bitti = true;
+              this.bulguyuIsle(raw, mesaj, sonuc);
+              return;
+            }
+          } else {
+            this.hataSayisi = (this.hataSayisi || 0) + 1;
+          }
+        } catch (e) {
+          this.hataSayisi = (this.hataSayisi || 0) + 1;
+        }
+        this.mesgul = false;
+        if (this.hataSayisi > 10) {
+          mesaj('Kameradan kare alınamadı. "Fotoğraf Çekerek Tara" ile deneyin.');
+          this.durdur();
+          return;
+        }
+      }
+      this.cerceve = requestAnimationFrame(adim);
+    };
+    this.cerceve = requestAnimationFrame(adim);
+  },
+
+  /** Video karesini küçük tuvale çizip piksel verisi döndürür (uzun kenar ~640 px). */
+  videoVerisi(video) {
+    const g = video.videoWidth;
+    const y = video.videoHeight;
+    if (!g || !y) return null;
+    const olcek = Math.min(1, 640 / Math.max(g, y));
+    const w = Math.max(1, Math.round(g * olcek));
+    const h = Math.max(1, Math.round(y * olcek));
+    if (!this.kareTuvali) {
+      this.kareTuvali = document.createElement('canvas');
+      this.kareBaglami = this.kareTuvali.getContext('2d', { willReadFrequently: true });
+    }
+    const ctx = this.kareBaglami;
+    if (!ctx) return null;
+    this.kareTuvali.width = w;
+    this.kareTuvali.height = h;
+    ctx.drawImage(video, 0, 0, w, h);
+    return ctx.getImageData(0, 0, w, h);
   },
 
   /**
