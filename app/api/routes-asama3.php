@@ -41,11 +41,24 @@ $api->get('/bolgeler', static function (): array {
  * Sabit yol; /bolgeler/{id} gibi parametreli bir rota yok, çakışma olmaz.
  * Yetki bölge listesiyle aynı: giriş zorunlu, veri Auth::scope ile kısıtlı
  * (saha yalnız kendi bölgesini görür).
+ *
+ * ?region_id=<uuid> yalnız o bölgenin satırlarını verir; parametre yoksa
+ * bütün bölgeler (eski davranış). Saha başka bir bölge istese bile
+ * Auth::scope yalnız kendi bölgesini döndürür.
  */
 $api->get('/regions/excel', static function (): void {
     Auth::require();
 
-    $satirlar = Regions::musteriSatirlari();
+    $bolgeId = $_GET['region_id'] ?? '';
+    if (!is_string($bolgeId)) {
+        throw new AppError('Bölge seçimi geçersiz.', 422);
+    }
+    $bolgeId = trim($bolgeId);
+    if ($bolgeId !== '' && !Db::uuidValid($bolgeId)) {
+        throw new AppError('Bölge seçimi geçersiz.', 422);
+    }
+
+    $satirlar = Regions::musteriSatirlari($bolgeId !== '' ? $bolgeId : null);
 
     try {
         $xlsx = BolgelerExcel::uret($satirlar);

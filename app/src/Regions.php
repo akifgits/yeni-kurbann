@@ -55,11 +55,20 @@ final class Regions
      * PHP 8'de kararlıdır). Kesim sırası hisse → hayvan üzerinden gelir;
      * hissesi olmayan müşteride boştur.
      *
+     * $bolgeId verilirse yalnız o bölgenin satırları döner. Yetki kapsamı
+     * yine Auth::scope'tan gelir: saha başka bir bölgeyi istese bile yalnız
+     * kendi bölgesini görür.
+     *
      * @return array<int, array<string, mixed>>
      */
-    public static function musteriSatirlari(): array
+    public static function musteriSatirlari(?string $bolgeId = null): array
     {
         [$ek, $p] = Auth::scope('c.region_id');
+
+        if ($bolgeId !== null && $bolgeId !== '') {
+            $ek .= ' AND c.region_id = ?';
+            $p[] = $bolgeId;
+        }
 
         // Eski kurulumlarda sütun yoksa sorgu bozulmasın.
         $kesimSirasi = self::siraKolonuVar() ? 'a.kesim_sirasi' : 'NULL';

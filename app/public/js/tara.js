@@ -15,8 +15,15 @@ const KameraTara = {
 
   destekKontrol() {
     if (!window.isSecureContext) return 'guvenliBaglantiYok';
-    if (!('BarcodeDetector' in window)) return 'apiYok';
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) return 'kameraApiYok';
+    if (!('BarcodeDetector' in window)) return 'apiYok';
+    return '';
+  },
+
+  /** Fotoğraf yedeği hangi yolla okunabilir? 'barcode' | 'qr-oku' | '' */
+  fotoYolu() {
+    if ('BarcodeDetector' in window) return 'barcode';
+    if (typeof QrOku !== 'undefined' && QrOku && typeof QrOku.goruntuVerisiCoz === 'function') return 'qr-oku';
     return '';
   },
 
@@ -32,6 +39,13 @@ const KameraTara = {
 
   async ac() {
     if (document.getElementById('tara-katman')) return;
+    // Önceki taramadan kalan durum: yeniden açılışta kamera döngüsü hemen
+    // bitmesin (bitti/mesgul sıfırlanır).
+    this.bitti = false;
+    this.mesgul = false;
+    this.cerceve = 0;
+    this.hataSayisi = 0;
+
     const katman = document.createElement('div');
     katman.id = 'tara-katman';
     katman.innerHTML = `
@@ -57,17 +71,28 @@ const KameraTara = {
 
     const mesaj = (m) => { const el = document.getElementById('tara-mesaj'); if (el) el.textContent = m; };
     const sonuc = (m) => { const el = document.getElementById('tara-sonuc'); if (el) el.textContent = m; };
+    const videoyuGizle = () => {
+      const v = document.getElementById('tara-video');
+      if (v) v.style.display = 'none';
+    };
 
     document.getElementById('tara-vazgec').addEventListener('click', () => this.kapat());
     document.getElementById('tara-dosya').addEventListener('change', (ev) => this.fotografIsle(ev, mesaj, sonuc));
 
     const sorun = this.destekKontrol();
     if (sorun === 'guvenliBaglantiYok') {
-      mesaj('Bu sayfa güvenli bağlantı ile açılmalı. Kamera yalnızca güvenli bağlantıda çalışır.');
+      videoyuGizle();
+      mesaj('Bu sayfa güvenli bağlantı (https) ile açılmalı; kamera yalnız orada çalışır. "Fotoğraf Çekerek Tara"yı yine deneyebilirsiniz.');
       return;
     }
-    if (sorun === 'apiYok' || sorun === 'kameraApiYok') {
-      mesaj('Bu tarayıcı kamerayla canlı taramayı desteklemiyor. "Fotoğraf Çekerek Tara" ile deneyin; o da olmazsa telefonunuzun kamera uygulamasıyla ya da Lens ile tarayın.');
+    if (sorun === 'kameraApiYok') {
+      videoyuGizle();
+      mesaj('Bu tarayıcı kamerayı açamıyor. "Fotoğraf Çekerek Tara" ile deneyin; o da olmazsa telefonunuzun kamera uygulamasıyla ya da Lens ile tarayın.');
+      return;
+    }
+    if (sorun === 'apiYok') {
+      videoyuGizle();
+      mesaj('Bu tarayıcıda canlı kamera taraması yok (iPhone\'da normal). "Fotoğraf Çekerek Tara" ile etiketin fotoğrafını çekin.');
       return;
     }
 
@@ -90,19 +115,35 @@ const KameraTara = {
   },
 
   async dongu(video, mesaj, sonuc) {
-    const dedektor = this.dedektorAl();
+    let dedektor;
+    try {
+      dedektor = this.dedektorAl();
+    } catch (e) {
+      mesaj('Bu tarayıcı canlı kamera taramasını desteklemiyor. "Fotoğraf Çekerek Tara" ile deneyin.');
+      this.durdur();
+      return;
+    }
     const adim = async () => {
       if (this.bitti) return;
       if (video.readyState >= 2 && !this.mesgul) {
         this.mesgul = true;
         try {
           const bulunanlar = await dedektor.detect(video);
+          this.hataSayisi = 0;
           if (bulunanlar && bulunanlar.length && bulunanlar[0].rawValue) {
             this.bitti = true;
             this.bulguyuIsle(bulunanlar[0].rawValue, mesaj, sonuc);
             return;
           }
-        } catch (e) { /* kare henüz hazır değil, devam */ }
+        } catch (e) {
+          // Tek kare hatası normaldir; sürekli hata cihaz desteklemiyor demektir.
+          this.hataSayisi = (this.hataSayisi || 0) + 1;
+          if (this.hataSayisi > 90) {
+            mesaj('Canlı tarama bu cihazda çalışmıyor. "Fotoğraf Çekerek Tara" ile deneyin.');
+            this.durdur();
+            return;
+          }
+        }
         this.mesgul = false;
       }
       this.cerceve = requestAnimationFrame(adim);
@@ -110,21 +151,35 @@ const KameraTara = {
     this.cerceve = requestAnimationFrame(adim);
   },
 
+  /**
+   * Seçilen fotoğrafı çözer. Sıra: BarcodeDetector (varsa) → QrOku (saf JS).
+   * iOS'ta BarcodeDetector yoktur; QrOku devreye girer.
+   */
   async fotografIsle(ev, mesaj, sonuc) {
     const dosya = ev.target.files && ev.target.files[0];
     if (!dosya) return;
-    if (!('BarcodeDetector' in window)) {
-      mesaj('Bu tarayıcı fotoğraftan kod okuyamıyor. Telefon kamerası uygulamasıyla ya da Lens ile tarayın.');
-      return;
-    }
     mesaj('Fotoğraf okunuyor…');
     try {
-      const bitmap = await createImageBitmap(dosya);
-      const bulunanlar = await this.dedektorAl().detect(bitmap);
-      bitmap.close();
-      if (bulunanlar && bulunanlar.length && bulunanlar[0].rawValue) {
+      const gorsel = await this.dosyaGorseli(dosya);
+      let bulunan = null;
+
+      if ('BarcodeDetector' in window) {
+        try {
+          const sonuclar = await this.dedektorAl().detect(gorsel);
+          if (sonuclar && sonuclar.length && sonuclar[0].rawValue) bulunan = sonuclar[0].rawValue;
+        } catch (e) { /* QrOku yedeğine düş */ }
+      }
+
+      if (!bulunan && typeof QrOku !== 'undefined' && QrOku) {
+        const veri = this.gorselVerisi(gorsel);
+        if (veri) bulunan = QrOku.goruntuVerisiCoz(veri);
+      }
+
+      if (bulunan) {
         this.bitti = true;
-        this.bulguyuIsle(bulunanlar[0].rawValue, mesaj, sonuc);
+        this.bulguyuIsle(bulunan, mesaj, sonuc);
+      } else if (this.fotoYolu() === '') {
+        mesaj('Bu tarayıcı fotoğraftan kod okuyamıyor. Telefon kamerası uygulamasıyla ya da Lens ile tarayın.');
       } else {
         mesaj('Fotoğrafta kod bulunamadı. Etiketi düz ve yakın çekip tekrar deneyin.');
       }
@@ -132,6 +187,41 @@ const KameraTara = {
       mesaj('Fotoğraf okunamadı. Tekrar deneyin.');
     }
     ev.target.value = '';
+  },
+
+  /** Dosyayı ImageBitmap ya da <img> olarak açar (iOS'ta HEIC için <img> yedeği). */
+  async dosyaGorseli(dosya) {
+    if (typeof createImageBitmap === 'function') {
+      try { return await createImageBitmap(dosya); } catch (e) { /* aşağıdaki yol */ }
+    }
+    return await new Promise((coz, reddet) => {
+      const url = URL.createObjectURL(dosya);
+      const img = new Image();
+      img.onload = () => { URL.revokeObjectURL(url); coz(img); };
+      img.onerror = () => { URL.revokeObjectURL(url); reddet(new Error('görsel açılamadı')); };
+      img.src = url;
+    });
+  },
+
+  /** Görseli tuvale çizip piksel verisi döndürür (çok büyük fotoğraf küçültülür). */
+  gorselVerisi(gorsel) {
+    const g = gorsel.width || gorsel.naturalWidth;
+    const y = gorsel.height || gorsel.naturalHeight;
+    if (!g || !y) return null;
+    const olcek = Math.min(1, 2000 / Math.max(g, y));
+    const w = Math.max(1, Math.round(g * olcek));
+    const h = Math.max(1, Math.round(y * olcek));
+    const tuval = document.createElement('canvas');
+    tuval.width = w;
+    tuval.height = h;
+    const ctx = tuval.getContext('2d', { willReadFrequently: true });
+    if (!ctx) return null;
+    ctx.drawImage(gorsel, 0, 0, w, h);
+    try {
+      return ctx.getImageData(0, 0, w, h);
+    } catch (e) {
+      return null;
+    }
   },
 
   bulguyuIsle(raw, mesaj, sonuc) {
@@ -149,7 +239,7 @@ const KameraTara = {
       if (katman) katman.remove();
       if (tokenVar && typeof etiketGoster === 'function') {
         etiketGoster(id);
-      } else {
+      } else if (!tokenVar) {
         try { sessionStorage.setItem('bekleyen_etiket_id', id); } catch (e) {}
         if (typeof Uygulama !== 'undefined' && document.getElementById('sayfa')) {
           Uygulama.girisEkrani();
@@ -157,6 +247,8 @@ const KameraTara = {
         if (typeof bildir === 'function') {
           bildir('Etiket okundu. Etiketi görmek için giriş yapın.', null);
         }
+      } else if (typeof bildir === 'function') {
+        bildir('Etiket okundu ama etiket ekranı yüklenemedi.', 'hata');
       }
       return;
     }

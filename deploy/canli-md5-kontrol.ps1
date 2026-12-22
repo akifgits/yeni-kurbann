@@ -18,6 +18,7 @@ $dosyalar = @(
     "js/views2.js",
     "js/views3.js",
     "js/tara.js",
+    "js/qr-oku.js",
     "js/hisseler.js",
     "js/odemeler.js",
     "js/kesim.js",

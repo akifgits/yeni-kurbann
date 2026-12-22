@@ -3,6 +3,17 @@
    ============================================================ */
 'use strict';
 
+/* Kamera taraması: tara.js yüklenemediyse düğme sessiz ölmesin. */
+function kameraTaramaAc() {
+  if (typeof KameraTara !== 'undefined' && KameraTara && typeof KameraTara.ac === 'function') {
+    KameraTara.ac();
+    return;
+  }
+  if (typeof bildir === 'function') {
+    bildir('Tarama yüklenemedi. Sayfayı yenileyip tekrar deneyin.', 'hata');
+  }
+}
+
 const Uygulama = {
   donemler: [],
   aktifDonem: null,
@@ -90,7 +101,7 @@ const Uygulama = {
     });
 
     const taraDugme = document.getElementById('g-tara');
-    if (taraDugme) taraDugme.addEventListener('click', () => KameraTara.ac());
+    if (taraDugme) taraDugme.addEventListener('click', kameraTaramaAc);
 
     setTimeout(() => form.email.focus(), 50);
   },
@@ -275,7 +286,7 @@ const Uygulama = {
     }
 
     const tl = kok.querySelector('#tara-link');
-    if (tl) tl.addEventListener('click', ev => { ev.preventDefault(); KameraTara.ac(); });
+    if (tl) tl.addEventListener('click', ev => { ev.preventDefault(); kameraTaramaAc(); });
 
     const sd = kok.querySelector('#sifre-degistir');
     if (sd) sd.addEventListener('click', () => this.sifreModal());

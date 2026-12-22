@@ -3,8 +3,19 @@
    9) BÖLGELER
    ============================================================ */
 Gorunum.bolgeler = async function (hedef) {
+  // Excel için bölge seçimi: yeniden çizimde seçim korunur.
+  let bolgeler = [];
+  let seciliBolge = '';
+
   // Masaüstü ve mobil aynı başlık düğmeleri: dar ekranda .sayfa-baslik sarar.
-  const UST_DUGMELER =
+  // Bölge seçici + Excel düğmesi ikilisi, "+ Yeni Bölge"den önce gelir.
+  const ustDugmeler = () =>
+    '<label class="excel-etiket" for="excel-bolge">Excel bölgesi</label>' +
+    '<select id="excel-bolge" class="bolge-secici">' +
+      '<option value="">Tüm bölgeler</option>' +
+      bolgeler.map(b => '<option value="' + e(b.id) + '"' +
+        (b.id === seciliBolge ? ' selected' : '') + '>' + e(b.name) + '</option>').join('') +
+    '</select>' +
     '<button type="button" class="dugme" id="b-excel">↓ Excel indir</button>' +
     '<button type="button" class="dugme birincil" id="b-yeni">+ Yeni Bölge</button>';
 
@@ -37,12 +48,15 @@ Gorunum.bolgeler = async function (hedef) {
   async function excelIndir() {
     const dugme = hedef.querySelector('#b-excel');
     if (!dugme || dugme.disabled) return;
+    const secici = hedef.querySelector('#excel-bolge');
+    const bolgeId = secici ? secici.value : '';
     const eskiMetin = dugme.textContent;
     dugme.disabled = true;
     dugme.textContent = 'İndiriliyor…';
     try {
       // Api.get JSON bekler; XLSX baytları için yedek ekranındaki fetch deseni izlenir.
-      const yanit = await fetch(API_KOK + '/regions/excel', {
+      const yol = '/regions/excel' + (bolgeId ? '?region_id=' + encodeURIComponent(bolgeId) : '');
+      const yanit = await fetch(API_KOK + yol, {
         headers: {
           'Authorization': 'Bearer ' + Oturum.token(),
           'Accept': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
@@ -81,17 +95,17 @@ Gorunum.bolgeler = async function (hedef) {
   }
 
   async function ciz() {
-    hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + yukleniyorKutu(), UST_DUGMELER);
+    hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + yukleniyorKutu(), ustDugmeler());
     try {
       const sonuc = await Api.get('/bolgeler');
-      const items = trSirala(sonuc.items || [], 'name');
+      bolgeler = trSirala(sonuc.items || [], 'name');
 
-      if (!items.length) {
-        hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + bosKutu('Henüz bölge yok.'), UST_DUGMELER);
+      if (!bolgeler.length) {
+        hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + bosKutu('Henüz bölge yok.'), ustDugmeler());
       } else {
         hedef.innerHTML = sayfaKabuk('Bölgeler', QR_KUTU + `
           <div class="kpi-izgara">
-            ${items.map(b => `
+            ${bolgeler.map(b => `
               <div class="kart" style="margin:0">
                 <div class="kart-baslik">
                   ${e(b.name)}
@@ -115,11 +129,15 @@ Gorunum.bolgeler = async function (hedef) {
                 </div>
               </div>`).join('')}
           </div>`,
-          UST_DUGMELER);
+          ustDugmeler());
       }
 
       qrYukle();
 
+      const secici = hedef.querySelector('#excel-bolge');
+      if (secici) {
+        secici.addEventListener('change', () => { seciliBolge = secici.value; });
+      }
       const yeniDugme = hedef.querySelector('#b-yeni');
       if (yeniDugme) yeniDugme.addEventListener('click', () => bolgeFormu(null, ciz));
       const excelDugme = hedef.querySelector('#b-excel');

@@ -17,9 +17,11 @@ declare(strict_types=1);
  *
  * Doğrulananlar: yetkisiz çağrı reddi; admin/muhasebe 200; saha kapsamı;
  * müşteri satırları (hisseli + hissesiz), kolon başlıkları ve BİREBİR sırası
- * (Kesim Sırası · Hisse No · Bölge · Müşteri · Telefon · Adres · QR),
- * kaldırılan kolonların (Aşama/Fiyat/Ödenen/Kalan) yokluğu, kesim sırası,
- * sıralama; XLSX başlıkları; ZIP imzası;
+ * (Kesim Sırası · Hisse No · Müşteri · Telefon · Adres · QR),
+ * kaldırılan kolonların (Bölge/Aşama/Fiyat/Ödenen/Kalan) yokluğu, kesim sırası,
+ * sıralama; bölge seçimi (?region_id: yalnız o bölgenin satırları; saha
+ * başka bölgeyi istese bile o bölgeyi göremez; geçersiz kimlik 422);
+ * XLSX başlıkları; ZIP imzası;
  * satır başına harita QR'ı (adresi boş satırda yok), QR PNG'lerinin ve
  * anchor'ların tek tip ölçüsü; QR içeriğinin kaynak adresten üretilen harita
  * bağlantısı olduğu; site QR ucu; drawing parçası ve sayfa bağlantısı.
@@ -341,7 +343,7 @@ function basliklar(string $sheet): array
     if (!preg_match('/<row r="1">(.*?)<\/row>/s', $sheet, $m)) {
         throw new RuntimeException('başlık satırı yok');
     }
-    preg_match_all('/<c r="([A-G])1"[^>]*><is><t[^>]*>([^<]*)<\/t><\/is><\/c>/', $m[1], $h, PREG_SET_ORDER);
+    preg_match_all('/<c r="([A-F])1"[^>]*><is><t[^>]*>([^<]*)<\/t><\/is><\/c>/', $m[1], $h, PREG_SET_ORDER);
     $sonuc = [];
     foreach ($h as $c) {
         $sonuc[$c[1]] = html_entity_decode($c[2], ENT_QUOTES | ENT_XML1, 'UTF-8');
@@ -710,33 +712,36 @@ try {
     $drawingRels = (string)($parcalar['xl/drawings/_rels/drawing1.xml.rels'] ?? '');
     $sheetRels = (string)($parcalar['xl/worksheets/_rels/sheet1.xml.rels'] ?? '');
 
-    t('sayfa iki bölgeyi ve üç müşteriyi içerir', function () use ($sheet, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1): void {
-        esit(true, str_contains($sheet, (string)$bolgeA));
-        esit(true, str_contains($sheet, (string)$bolgeB));
+    t('sayfa üç müşteriyi içerir, bölge adları yazılmaz', function () use ($sheet, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1): void {
         esit(true, str_contains($sheet, (string)$musteriA1));
         esit(true, str_contains($sheet, (string)$musteriA2));
         esit(true, str_contains($sheet, (string)$musteriB1));
+        // Bölge kolonu kalktı: bölge adı dosyada hiç geçmez.
+        esit(false, str_contains($sheet, (string)$bolgeA), 'bölge adı hâlâ yazılı');
+        esit(false, str_contains($sheet, (string)$bolgeB), 'bölge adı hâlâ yazılı');
     });
     t('Excel kolon başlıkları birebir ve sırayla', function () use ($sheet): void {
         $gelen = basliklar($sheet);
-        esit(range('A', 'G'), array_keys($gelen), 'kolon harfleri');
+        esit(range('A', 'F'), array_keys($gelen), 'kolon harfleri');
         esit(
-            ['Kesim Sırası', 'Hisse No', 'Bölge', 'Müşteri', 'Telefon', 'Adres', 'QR'],
+            ['Kesim Sırası', 'Hisse No', 'Müşteri', 'Telefon', 'Adres', 'QR'],
             array_values($gelen)
         );
-        esit(true, str_contains($sheet, '<dimension ref="A1:G'));
+        esit(true, str_contains($sheet, '<dimension ref="A1:F'));
     });
-    t('Aşama, Fiyat, Ödenen, Kalan kolonları kalktı', function () use ($sheet): void {
+    t('Bölge, Aşama, Fiyat, Ödenen, Kalan kolonları kalktı', function () use ($sheet): void {
         foreach (['Aşama', 'Fiyat', 'Ödenen', 'Kalan'] as $ad) {
             esit(false, str_contains($sheet, $ad), $ad);
         }
-        // Veri satırlarında G ve sonrası hücre yok; QR yalnız drawing'de.
+        // Bölge yalnız başlık listesinde değil, hiçbir kolonda yok.
+        esit(false, in_array('Bölge', array_values(basliklar($sheet)), true), 'Bölge başlığı var');
+        // Veri satırlarında F ve sonrası hücre yok; QR yalnız drawing'de.
         preg_match_all('/<row r="(\d+)"[^>]*>(.*?)<\/row>/s', $sheet, $m, PREG_SET_ORDER);
         foreach ($m as $satir) {
             if ($satir[1] === '1') {
                 continue;
             }
-            esit(false, (bool)preg_match('/<c r="[G-K]\d+"/', $satir[2]), 'fazladan hücre: satır ' . $satir[1]);
+            esit(false, (bool)preg_match('/<c r="[F-K]\d+"/', $satir[2]), 'fazladan hücre: satır ' . $satir[1]);
         }
     });
     t('Küpe No kolonu ve küpe değeri yok', function () use ($sheet, $kupeA, $kupeB): void {
@@ -745,17 +750,16 @@ try {
         esit(false, str_contains($sheet, (string)$kupeB));
     });
     t('hisseli müşteri satırı kesim sırası, hisse no ve iletişim bilgisini taşır', function () use (
-        $sheet, $musteriA1, $bolgeA, $kesimA, $telefonA, $adresA
+        $sheet, $musteriA1, $kesimA, $telefonA, $adresA
     ): void {
         $satir = satirBul($sheet, (string)$musteriA1);
         esit(true, $satir !== null, 'müşteri satırı yok');
         esit((string)$kesimA, hucreSayi($satir, 'A'));
         esit('1', hucreSayi($satir, 'B'));
-        esit($bolgeA, hucreMetin($satir, 'C'));
-        esit($musteriA1, hucreMetin($satir, 'D'));
-        esit($telefonA, hucreMetin($satir, 'E'));
-        esit($adresA, hucreMetin($satir, 'F'));
-        esit(false, (bool)preg_match('/<c r="[G-K]\d+"/', $satir), 'F sonrası hücre var');
+        esit($musteriA1, hucreMetin($satir, 'C'));
+        esit($telefonA, hucreMetin($satir, 'D'));
+        esit($adresA, hucreMetin($satir, 'E'));
+        esit(false, (bool)preg_match('/<c r="[F-K]\d+"/', $satir), 'E sonrası hücre var');
     });
     t('B bölgesi satırı kendi kesim sırasını taşır', function () use ($sheet, $musteriB1, $kesimB): void {
         $satir = satirBul($sheet, (string)$musteriB1);
@@ -765,9 +769,9 @@ try {
     t('hissesi olmayan müşteri de görünür, kesim/hisse kolonları boş', function () use ($sheet, $musteriA2, $telefonA2): void {
         $satir = satirBul($sheet, (string)$musteriA2);
         esit(true, $satir !== null, 'müşteri satırı yok');
-        esit($telefonA2, hucreMetin($satir, 'E'));
+        esit($telefonA2, hucreMetin($satir, 'D'));
         esit(false, (bool)preg_match('/<c r="[AB]\d+"/', $satir), 'kesim/hisse kolonu dolu');
-        esit(false, (bool)preg_match('/<c r="[G-K]\d+"/', $satir), 'F sonrası hücre var');
+        esit(false, (bool)preg_match('/<c r="[F-K]\d+"/', $satir), 'E sonrası hücre var');
     });
     t('sıralama: bölge, sonra müşteri adı', function () use ($sheet, $musteriA1, $musteriA2, $musteriB1): void {
         $pA1 = strpos($sheet, (string)$musteriA1);
@@ -788,9 +792,9 @@ try {
         esit(true, str_contains($sheetRels, '../drawings/drawing1.xml'));
         esit(true, str_contains($sheetRels, 'relationships/drawing'));
     });
-    t('drawing her adresli satır için bir anchor gömer (G sütunu)', function () use ($drawing, $adresliSatirSayisi): void {
+    t('drawing her adresli satır için bir anchor gömer (F sütunu)', function () use ($drawing, $adresliSatirSayisi): void {
         esit($adresliSatirSayisi, substr_count($drawing, '<xdr:oneCellAnchor>'));
-        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:col>6</xdr:col>'));
+        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:col>5</xdr:col>'));
     });
     t('bütün anchor ext ölçüleri aynı', function () use ($drawing, $adresliSatirSayisi): void {
         preg_match_all('/<xdr:ext cx="(\d+)" cy="(\d+)"\/>/', $drawing, $m, PREG_SET_ORDER);
@@ -838,6 +842,60 @@ try {
     });
 
     // ---------------------------------------------------------------
+    echo "\n[Bölge Seçimi]\n";
+
+    $tekA = httpIste($adres . '?region_id=' . $bolgeAId, $biletAdmin);
+    t('region_id ile tek bölge 200 döner', function () use ($tekA): void {
+        esit(200, $tekA['durum']);
+    });
+    t('tek bölge Excel\'i yalnız o bölgenin müşterilerini taşır', function () use (
+        $tekA, $musteriA1, $musteriA2, $musteriB1, $adresA, $adresB, $bolgeA, $bolgeB
+    ): void {
+        $p = zipOku($tekA['govde']);
+        $s = (string)($p['xl/worksheets/sheet1.xml'] ?? '');
+        esit(true, str_contains($s, (string)$musteriA1));
+        esit(true, str_contains($s, (string)$musteriA2));
+        esit(true, str_contains($s, (string)$adresA));
+        esit(false, str_contains($s, (string)$musteriB1), 'başka bölgenin müşterisi var');
+        esit(false, str_contains($s, (string)$adresB), 'başka bölgenin adresi var');
+        esit(false, str_contains($s, (string)$bolgeA), 'bölge adı yazılı');
+        esit(false, str_contains($s, (string)$bolgeB), 'bölge adı yazılı');
+        $medya = array_filter(array_keys($p), static fn(string $ad): bool => str_starts_with($ad, 'xl/media/'));
+        esit(1, count($medya), 'A bölgesinde adresli tek satır var');
+        esit(1, substr_count((string)($p['xl/drawings/drawing1.xml'] ?? ''), '<xdr:oneCellAnchor>'));
+    });
+    $tekB = httpIste($adres . '?region_id=' . $bolgeBId, $biletAdmin);
+    t('B bölgesi seçilince yalnız B satırı ve tek QR gelir', function () use (
+        $tekB, $musteriA1, $musteriB1, $adresB
+    ): void {
+        esit(200, $tekB['durum']);
+        $p = zipOku($tekB['govde']);
+        $s = (string)($p['xl/worksheets/sheet1.xml'] ?? '');
+        esit(true, str_contains($s, (string)$musteriB1));
+        esit(true, str_contains($s, (string)$adresB));
+        esit(false, str_contains($s, (string)$musteriA1), 'başka bölgenin müşterisi var');
+        $medya = array_filter(array_keys($p), static fn(string $ad): bool => str_starts_with($ad, 'xl/media/'));
+        esit(1, count($medya));
+    });
+    $sahaB = httpIste($adres . '?region_id=' . $bolgeBId, $biletSaha);
+    t('saha başka bölgeyi istese bile o bölgeyi göremez', function () use (
+        $sahaB, $musteriA1, $musteriB1, $adresB
+    ): void {
+        esit(200, $sahaB['durum']);
+        $p = zipOku($sahaB['govde']);
+        $s = (string)($p['xl/worksheets/sheet1.xml'] ?? '');
+        // İstenen bölge kapsam dışı: kesişim boş. Kendi bölgesi de zorla dönmez.
+        esit(false, str_contains($s, (string)$musteriB1), 'saha başka bölgeyi gördü');
+        esit(false, str_contains($s, (string)$adresB), 'saha başka bölgenin adresini gördü');
+        esit(false, str_contains($s, (string)$musteriA1), 'istenen bölge dışında kendi satırı da gelmemeli');
+    });
+    $gecersiz = httpIste($adres . '?region_id=kisa-123', $biletAdmin);
+    t('geçersiz region_id 422 döner, XLSX üretmez', function () use ($gecersiz): void {
+        esit(422, $gecersiz['durum']);
+        esit(false, str_starts_with($gecersiz['govde'], "PK\x03\x04"));
+    });
+
+    // ---------------------------------------------------------------
     echo "\n[Yetki: liste düzeyi]\n";
 
     $muhasebeYanit = httpIste($adres, $biletMuhasebe);
@@ -849,13 +907,11 @@ try {
     t('saha oturumu 200 alır', function () use ($sahaYanit): void {
         esit(200, $sahaYanit['durum']);
     });
-    t('saha Excel\'inde yalnız kendi bölgesi ve müşterileri var', function () use (
-        $sahaYanit, $bolgeA, $bolgeB, $musteriA1, $musteriA2, $musteriB1, $adresB
+    t('saha Excel\'inde yalnız kendi bölgesinin müşterileri var', function () use (
+        $sahaYanit, $musteriA1, $musteriA2, $musteriB1, $adresB
     ): void {
         $sahaParcalar = zipOku($sahaYanit['govde']);
         $sahaSheet = (string)($sahaParcalar['xl/worksheets/sheet1.xml'] ?? '');
-        esit(true, str_contains($sahaSheet, (string)$bolgeA));
-        esit(false, str_contains($sahaSheet, (string)$bolgeB));
         esit(true, str_contains($sahaSheet, (string)$musteriA1));
         esit(true, str_contains($sahaSheet, (string)$musteriA2));
         esit(false, str_contains($sahaSheet, (string)$musteriB1));

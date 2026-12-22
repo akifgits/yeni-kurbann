@@ -10,11 +10,14 @@ declare(strict_types=1);
  *
  * DagitimExcel ile aynı teknik: depolamalı (stored) ZIP el ile yazılır
  * (Xlsx::zipDeposu); her satırın QR görseli drawing parçasında kendi
- * hücresine (G) çapalanır. QR içeriği satırdaki adresin Google Haritalar
+ * hücresine (F) çapalanır. QR içeriği satırdaki adresin Google Haritalar
  * aramasıdır: https://www.google.com/maps/search/?api=1&query=<adres>
  * Adresi boş olan satırda QR yoktur. Bütün QR'lar aynı tuval boyutunda
  * üretilir ve aynı ext ölçüsüyle çapalanır; böylece Excel'de hepsi eşit
  * görünür (içerik uzunluğu QR sürümünü değiştirse bile).
+ *
+ * Bölge kolonu yoktur: dosya ya tek bölge seçilerek (region_id) ya da bütün
+ * bölgeler için indirilir; bölge bilgisi satırlarda taşınmaz.
  *
  * Bağımlılık: ZipArchive ve GD KULLANILMAZ. QR PNG'si Qr::png() ile üretilir.
  */
@@ -35,19 +38,19 @@ final class BolgelerExcel
 
     /** Kolon başlıkları (sıra sözleşmeyle sabittir) */
     private const KOLONLAR = [
-        'Kesim Sırası', 'Hisse No', 'Bölge', 'Müşteri', 'Telefon', 'Adres', 'QR',
+        'Kesim Sırası', 'Hisse No', 'Müşteri', 'Telefon', 'Adres', 'QR',
     ];
 
     /**
      * Kolon genişlikleri (birim: yaklaşık karakter genişliği).
-     * Son kolon (G, QR): 19 birim ≈ 138 px; sabit QR tuvali (130 px) sığar.
+     * Son kolon (F, QR): 19 birim ≈ 138 px; sabit QR tuvali (130 px) sığar.
      */
-    private const GENISLIKLER = [12, 9, 18, 26, 15, 40, 19];
+    private const GENISLIKLER = [12, 9, 26, 15, 40, 19];
 
-    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F', 'G'];
+    private const HARFLER = ['A', 'B', 'C', 'D', 'E', 'F'];
 
-    /** QR kolonunun 0 tabanlı indeksi (G) */
-    private const QR_KOLON = 6;
+    /** QR kolonunun 0 tabanlı indeksi (F) */
+    private const QR_KOLON = 5;
 
     /** 1 px = 9525 EMU (914400 EMU/inç ÷ 96 px/inç) */
     private const EMU_PER_PX = 9525;
@@ -69,7 +72,8 @@ final class BolgelerExcel
      * Bölge-müşteri satırlarını XLSX bayt dizisine çevirir.
      *
      * @param array<int, array<string, mixed>> $satirlar Regions::musteriSatirlari()
-     *        satırları: kesim_sirasi, share_no, bolge, musteri, phone, address.
+     *        satırları: kesim_sirasi, share_no, bolge (yalnız sıralama/denetim;
+     *        hücreye yazılmaz), musteri, phone, address.
      */
     public static function uret(array $satirlar): string
     {
@@ -133,10 +137,9 @@ final class BolgelerExcel
             $satirXml[] = self::satirAc($r, $yukseklik)
                 . self::sayiHucre('A' . $r, $s['kesim_sirasi'] ?? null)
                 . self::sayiHucre('B' . $r, $hisseVar ? (int)$s['share_no'] : null)
-                . self::metinHucre('C' . $r, (string)($s['bolge'] ?? ''))
-                . self::metinHucre('D' . $r, (string)($s['musteri'] ?? ''))
-                . self::metinHucre('E' . $r, (string)($s['phone'] ?? ''))
-                . self::metinHucre('F' . $r, $adres)
+                . self::metinHucre('C' . $r, (string)($s['musteri'] ?? ''))
+                . self::metinHucre('D' . $r, (string)($s['phone'] ?? ''))
+                . self::metinHucre('E' . $r, $adres)
                 . '</row>';
 
             if ($qrPng !== null) {
@@ -152,7 +155,7 @@ final class BolgelerExcel
             error_log("BolgelerExcel: {$qrAtlanan} satırın adresi QR sınırını aştığı için QR eklenemedi.");
         }
 
-        // ---- çizim (drawing) parçası: her QR kendi satırına, G sütununa ----
+        // ---- çizim (drawing) parçası: her QR kendi satırına, F sütununa ----
         $anchorXml = '';
         $drawingRels = '';
         $media = [];
@@ -192,12 +195,12 @@ final class BolgelerExcel
                 . '" customWidth="1"/>';
         }
 
-        $filtreXml = count($satirlar) > 0 ? '<autoFilter ref="A1:G' . $veriSon . '"/>' : '';
+        $filtreXml = count($satirlar) > 0 ? '<autoFilter ref="A1:F' . $veriSon . '"/>' : '';
 
         $sheetXml = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
             . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"'
             . ' xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">'
-            . '<dimension ref="A1:G' . max(1, $veriSon) . '"/>'
+            . '<dimension ref="A1:F' . max(1, $veriSon) . '"/>'
             . '<sheetViews><sheetView workbookViewId="0">'
             . '<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>'
             . '</sheetView></sheetViews>'
