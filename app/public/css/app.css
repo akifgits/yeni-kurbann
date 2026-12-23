@@ -951,6 +951,22 @@ body.m-body .modal-arka { overscroll-behavior: contain; }
 .m-qr-baslik { font-size: 18px; font-weight: 700; color: var(--yesil-koyu); }
 .m-qr-aciklama { margin: 8px 0 0; }
 
+/* QR Okut kartı düğme olarak: kart görünümü korunur, hedef büyük kalır. */
+.m-qr-dugme {
+  display: block;
+  width: 100%;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+.m-qr-dugme .kart-govde { display: block; }
+.m-qr-dugme .m-qr-baslik,
+.m-qr-dugme .m-qr-aciklama { display: block; }
+.m-qr-dugme:active { background: var(--yesil-cizgi); }
+
 .m-menu-satir {
   display: flex;
   align-items: center;

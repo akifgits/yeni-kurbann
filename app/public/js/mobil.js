@@ -2,8 +2,8 @@
    ÇATI Kurban — Kurban Takip Mobil (PWA ilk sürüm)
    Bağımlılık: core.js (Api, Oturum, Bicim, Modal, bildir).
    Masaüstü kabuğu (app.js) KULLANILMAZ; giriş deseni app.js'den
-   aynen alınmıştır. jsQR yoktur: QR okutma, bağlantı ile olur
-   (mobil.html?etiket=ID), kamera taraması bu sürümde yok.
+   aynen alınmıştır. QR okutma: bağlantı ile (mobil.html?etiket=ID)
+   ya da kamerayla (tara.js + qr-oku.js).
    ============================================================ */
 'use strict';
 
@@ -27,6 +27,7 @@ const MOBIL_TESLIM_YONTEMLERI = [
   ['Surucu', 'Sürücü ile Teslim'], ['Diger', 'Diğer Teslim']
 ];
 const MOBIL_TUR_AD = { odeme: 'Ödeme', asama: 'Aşama', teslim: 'Teslim' };
+const MOBIL_QR_YEDEK_MESAJ = 'Bu telefonda kamera taraması açılamıyor. Telefonun kamera uygulamasıyla etiketteki QR\'ı okut - bağlantı bu uygulamayı açar.';
 
 const MobilDurum = {
   userId: null,
@@ -666,8 +667,18 @@ function sifreDegistirEkrani() {
   });
 }
 
+function mBekleyenEtiketId() {
+  try {
+    const id = sessionStorage.getItem('bekleyen_etiket_id');
+    if (id) sessionStorage.removeItem('bekleyen_etiket_id');
+    return id;
+  } catch (e2) {
+    return null;
+  }
+}
+
 async function acilisSonrasi() {
-  const etiketId = mEtiketId();
+  const etiketId = mEtiketId() || mBekleyenEtiketId();
   if (etiketId) {
     MobilDurum.geriSayfa = 'ana';
     await hisseDetayCiz(etiketId, 'ana');
@@ -717,12 +728,12 @@ async function anaSayfaCiz() {
       ${mBaslikHtml('ÇATI Kurban - Mobil Takip', '', '<img class="m-logo" src="icons/icon-192.png" alt="" aria-hidden="true" width="34" height="34">')}
       <p class="m-hosgeldin soluk">${e(u.full_name || u.email || '')}${u.role ? ' · ' + e(u.role) : ''}</p>
 
-      <section class="kart m-qr-karo" aria-label="QR okutma bilgisi">
-        <div class="kart-govde">
-          <div class="m-qr-baslik">📷 QR Okut</div>
-          <p class="m-qr-aciklama">Hisse etiketini telefon kamerası ile okutun. Bağlantı bu uygulamayı açar.</p>
-        </div>
-      </section>
+      <button type="button" class="kart m-qr-karo m-qr-dugme" id="m-qr-okut" aria-label="QR okut ve hisse aç">
+        <span class="kart-govde">
+          <span class="m-qr-baslik">📷 QR Okut</span>
+          <span class="m-qr-aciklama">Hisse etiketini telefon kamerası ile okutun. Kamera açılmazsa etiketteki QR'ı telefonun kamera uygulamasıyla okutun; bağlantı bu uygulamayı açar.</span>
+        </span>
+      </button>
 
       <section class="kart" aria-label="Küpe numarası ile hisse açma">
         <div class="kart-baslik">Küpe No ile Hisse Aç</div>
@@ -763,6 +774,8 @@ async function anaSayfaCiz() {
     ev.preventDefault();
     elleHisseAc();
   });
+  const qrDugme = document.getElementById('m-qr-okut');
+  if (qrDugme) qrDugme.addEventListener('click', mQrOkut);
   mKok().querySelector('#m-home-bolge').addEventListener('click', () => bolgeListesiCiz());
   mKok().querySelector('#m-home-bekleyen').addEventListener('click', () => bekleyenIslemlerCiz());
   mKok().querySelector('#m-cikis').addEventListener('click', () => cikisSor());
@@ -792,6 +805,31 @@ async function anaSayfaCiz() {
       if (sayiElm) sayiElm.textContent = String((sonuc.meta && sonuc.meta.toplam) || 0);
     } catch (e2) { /* çevrimdışı: sayı — kalır */ }
   })();
+}
+
+/* QR Okut: kamera destekleniyorsa tara.js katmanını açar; desteklenmiyorsa
+   telefonun kamera uygulamasını önerir (kart metni de bu yedeğe uygundur). */
+async function mQrOkut() {
+  if (typeof KameraTara === 'undefined' || !KameraTara || typeof KameraTara.ac !== 'function') {
+    bildir(MOBIL_QR_YEDEK_MESAJ, 'uyari');
+    return;
+  }
+  if (KameraTara.destekKontrol()) {
+    bildir(MOBIL_QR_YEDEK_MESAJ, 'uyari');
+    return;
+  }
+  try {
+    await KameraTara.ac();
+  } catch (e2) {
+    bildir(MOBIL_QR_YEDEK_MESAJ, 'uyari');
+  }
+}
+
+/* tara.js başarılı okumada bu işlevi arar (masaüstünde hisseler.js'teki
+   etiket penceresinin mobil karşılığı): hisse detayını açar. */
+function etiketGoster(hisseId) {
+  MobilDurum.geriSayfa = 'ana';
+  return hisseDetayCiz(hisseId, 'ana');
 }
 
 async function elleHisseAc() {
