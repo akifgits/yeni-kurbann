@@ -25,6 +25,7 @@ require_once $kok . '/src/Animals.php';
 require_once $kok . '/src/Slaughter.php';
 require_once $kok . '/src/Reports.php';
 require_once $kok . '/src/Qr.php';
+require_once $kok . '/src/Imza.php';
 require_once $kok . '/src/Xlsx.php';
 require_once $kok . '/src/DagitimExcel.php';
 require_once $kok . '/src/BolgelerExcel.php';
@@ -156,6 +157,9 @@ require_once __DIR__ . '/routes-asama7.php';
 
 // Yedek indirme (yalnız admin)
 require_once __DIR__ . '/routes-yedek.php';
+
+// Misafir hisse sayfası (AÇIK: imzalı bağlantı, yalnız okuma)
+require_once __DIR__ . '/routes-misafir.php';
 
 
 // Hızlı toplu KPI (Genel Bakış ekranı iskeleti)

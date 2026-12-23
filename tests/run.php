@@ -13,6 +13,7 @@ require_once $kok . '/AppError.php';
 require_once $kok . '/Db.php';
 require_once $kok . '/Tc.php';
 require_once $kok . '/V.php';
+require_once $kok . '/Imza.php';
 
 mb_internal_encoding('UTF-8');
 setlocale(LC_COLLATE, 'tr_TR.UTF-8', 'tr_TR', 'Turkish_Turkey', 'tr_TR.utf8');
@@ -267,6 +268,61 @@ t('uuid: 1000 üretimde çakışma yok', function () {
 t('uuid: v4 işareti', function () {
     $u = Db::uuid();
     esit('4', $u[14]);
+});
+
+// ---------------------------------------------------------
+echo "\n[Imza] Misafir hisse bağlantısı\n";
+
+t('üretilen imza doğrulanır (64 hex)', function () {
+    $id = Db::uuid();
+    $bitis = time() + 3600;
+    $imza = Imza::uret($id, $bitis);
+    esit(64, strlen($imza));
+    esit(true, Imza::dogrula($id, $bitis, $imza));
+});
+t('başka hisse ya da son kullanma imzayı bozar', function () {
+    $id = Db::uuid();
+    $bitis = time() + 3600;
+    $imza = Imza::uret($id, $bitis);
+    esit(false, Imza::dogrula(Db::uuid(), $bitis, $imza));
+    esit(false, Imza::dogrula($id, $bitis + 1, $imza));
+});
+t('bozuk imza biçimi reddedilir', function () {
+    $id = Db::uuid();
+    esit(false, Imza::dogrula($id, time(), 'kisa'));
+    esit(false, Imza::dogrula($id, time(), str_repeat('z', 64)));
+});
+t('süre sınırı: son an geçerli, bir saniye sonra değil', function () {
+    $id = Db::uuid();
+    $simdi = 1_800_000_000;
+    $bitis = $simdi + 60;
+    $imza = Imza::uret($id, $bitis);
+    esit(true, Imza::gecerli($id, $bitis, $imza, $simdi));
+    esit(false, Imza::gecerli($id, $bitis, $imza, $bitis + 1));
+});
+t('bağlantı 30 gün geçerli, hisse sayfasını gösterir', function () {
+    $id = Db::uuid();
+    $simdi = 1_800_000_000;
+    $url = Imza::baglanti($id, $simdi);
+    $parca = parse_url($url);
+    esit('/hisse.html', $parca['path'] ?? null);
+    parse_str($parca['query'] ?? '', $q);
+    esit($id, $q['h'] ?? null);
+    esit($simdi + Imza::GECERLILIK, (int)($q['b'] ?? 0));
+    esit(true, Imza::dogrula($id, (int)$q['b'], (string)($q['i'] ?? '')));
+});
+t('maskeli ad yalnız baş harfleri gösterir', function () {
+    esit('A. Y.', Imza::maskeliAd('Ahmet Yılmaz'));
+    esit('İ. Ç.', Imza::maskeliAd('ibrahim çelik'));
+    esit('A.', Imza::maskeliAd('  Ayşe  '));
+    esit(null, Imza::maskeliAd('   '));
+});
+t('maskeli telefon yalnız son 2 haneyi gösterir', function () {
+    $m = (string)Imza::maskeliTelefon('0555 111 22 33');
+    esit(true, str_ends_with($m, '33'));
+    esit(false, str_contains($m, '111'));
+    esit(false, str_contains($m, '0555'));
+    esit(null, Imza::maskeliTelefon(''));
 });
 
 // ---------------------------------------------------------

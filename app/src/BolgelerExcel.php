@@ -10,11 +10,12 @@ declare(strict_types=1);
  *
  * DagitimExcel ile aynı teknik: depolamalı (stored) ZIP el ile yazılır
  * (Xlsx::zipDeposu); her satırın QR görseli drawing parçasında kendi
- * hücresine (F) çapalanır. QR içeriği satırdaki adresin Google Haritalar
- * aramasıdır: https://www.google.com/maps/search/?api=1&query=<adres>
- * Adresi boş olan satırda QR yoktur. Bütün QR'lar aynı tuval boyutunda
- * üretilir ve aynı ext ölçüsüyle çapalanır; böylece Excel'de hepsi eşit
- * görünür (içerik uzunluğu QR sürümünü değiştirse bile).
+ * hücresine (F) çapalanır. QR içeriği hisseye özel imzalı misafir
+ * bağlantısıdır (Imza::baglantiAdresi):
+ *   https://<site>/hisse.html?h=<hisse uuid>&b=<son kullanma>&i=<imza>
+ * Hissesi olmayan satırda (share_id yok) QR yoktur. Bütün QR'lar aynı tuval
+ * boyutunda üretilir ve aynı ext ölçüsüyle çapalanır; böylece Excel'de hepsi
+ * eşit görünür (içerik uzunluğu QR sürümünü değiştirse bile).
  *
  * Bölge kolonu yoktur: dosya ya tek bölge seçilerek (region_id) ya da bütün
  * bölgeler için indirilir; bölge bilgisi satırlarda taşınmaz.
@@ -56,29 +57,19 @@ final class BolgelerExcel
     private const EMU_PER_PX = 9525;
 
     /**
-     * Satır adresini haritada açan bağlantı (QR içeriği).
-     * Adres boşsa boş dize döner (QR üretilmez).
-     */
-    public static function haritaAdresi(string $adres): string
-    {
-        $adres = trim($adres);
-        if ($adres === '') {
-            return '';
-        }
-        return 'https://www.google.com/maps/search/?api=1&query=' . rawurlencode($adres);
-    }
-
-    /**
      * Bölge-müşteri satırlarını XLSX bayt dizisine çevirir.
      *
      * @param array<int, array<string, mixed>> $satirlar Regions::musteriSatirlari()
-     *        satırları: kesim_sirasi, share_no, bolge (yalnız sıralama/denetim;
-     *        hücreye yazılmaz), musteri, phone, address.
+     *        satırları: kesim_sirasi, share_id, share_no, bolge (yalnız
+     *        sıralama/denetim; hücreye yazılmaz), musteri, phone, address.
      */
     public static function uret(array $satirlar): string
     {
         $satirlar = array_values($satirlar);
         $veriSon = count($satirlar) + 1; // 1. satır başlık
+
+        // Tek bağlantı ömrü bütün satırlarda aynı: dosya içinde tutarlılık.
+        $sonKullanma = time() + Imza::GECERLILIK;
 
         // ---- çalışma sayfası satırları ----
         $satirXml = [];
@@ -94,32 +85,33 @@ final class BolgelerExcel
             . '</row>';
 
         $gorseller = [];   // [['ad'=>..., 'veri'=>..., 'satir0'=>...]]
-        $qrOnbellek = [];  // adres => PNG|null (aynı adres için yeniden üretilmez)
+        $qrOnbellek = [];  // share_id => PNG|null (aynı hisse için yeniden üretilmez)
         $qrAtlanan = 0;
 
         foreach ($satirlar as $idx => $s) {
             $r = $idx + 2;
             $adres = trim((string)($s['address'] ?? ''));
+            $hisseId = trim((string)($s['share_id'] ?? ''));
             $hisseVar = isset($s['share_no']) && $s['share_no'] !== null;
 
-            // ---- satır QR'ı: adres varsa harita bağlantısı ----
+            // ---- satır QR'ı: hisse varsa imzalı misafir bağlantısı ----
             $qrPng = null;
-            if ($adres !== '') {
-                if (!array_key_exists($adres, $qrOnbellek)) {
+            if ($hisseId !== '') {
+                if (!array_key_exists($hisseId, $qrOnbellek)) {
                     try {
-                        $qrOnbellek[$adres] = Qr::png(
-                            self::haritaAdresi($adres),
+                        $qrOnbellek[$hisseId] = Qr::png(
+                            Imza::baglantiAdresi($hisseId, $sonKullanma),
                             self::QR_MODUL,
                             4,
                             self::QR_TUVAL_PX
                         );
                     } catch (Throwable) {
-                        // Adres QR sınırını aşıyorsa satır yine yazılır; Excel
+                        // Bağlantı QR sınırını aşıyorsa satır yine yazılır; Excel
                         // indirmesi tek satır yüzünden bozulmaz.
-                        $qrOnbellek[$adres] = null;
+                        $qrOnbellek[$hisseId] = null;
                     }
                 }
-                $qrPng = $qrOnbellek[$adres];
+                $qrPng = $qrOnbellek[$hisseId];
                 if ($qrPng === null) {
                     $qrAtlanan++;
                 }
@@ -152,7 +144,7 @@ final class BolgelerExcel
         }
 
         if ($qrAtlanan > 0) {
-            error_log("BolgelerExcel: {$qrAtlanan} satırın adresi QR sınırını aştığı için QR eklenemedi.");
+            error_log("BolgelerExcel: {$qrAtlanan} satırın bağlantısı QR sınırını aştığı için QR eklenemedi.");
         }
 
         // ---- çizim (drawing) parçası: her QR kendi satırına, F sütununa ----

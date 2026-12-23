@@ -79,6 +79,7 @@ final class Regions
                     c.phone,
                     c.address,
                     ' . $kesimSirasi . ' AS kesim_sirasi,
+                    s.id AS share_id,
                     s.share_no
                FROM customers c
                JOIN regions r ON r.id = c.region_id

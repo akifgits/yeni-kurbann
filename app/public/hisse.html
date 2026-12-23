@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ÇATI Kurban - Hisse Bilgisi</title>
+<meta name="robots" content="noindex, nofollow">
+<meta name="theme-color" content="#022c22">
+<meta http-equiv="Cache-Control" content="no-store">
+<link rel="icon" href="icons/icon-192.png">
+<style>
+  :root {
+    --yesil-koyu: #022c22;
+    --yesil: #0f6b57;
+    --yesil-acik: #e8f3ef;
+    --yesil-cizgi: #cfe3db;
+    --metin: #16211e;
+    --soluk: #64756f;
+    --krem: #f8f4e9;
+    --kart: #ffffff;
+    --cizgi: #e6e0d2;
+    --kirmizi: #b42318;
+    --kirmizi-acik: #fee4e2;
+    --turuncu-acik: #fef0c7;
+    --turuncu: #8a4b08;
+    --yaricap: 14px;
+    --golge: 0 2px 6px rgba(22, 33, 30, .08);
+    --yazi: 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: var(--yazi);
+    font-size: 17px;
+    line-height: 1.5;
+    color: var(--metin);
+    background: var(--krem);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  .ust {
+    background: var(--yesil-koyu);
+    color: #ecfdf5;
+    padding: 14px 18px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    position: sticky;
+    top: 0;
+    z-index: 2;
+  }
+  .ust img { width: 38px; height: 38px; border-radius: 9px; }
+  .ust strong { display: block; font-size: 17px; letter-spacing: .01em; }
+  .ust span { display: block; font-size: 13px; color: #9ec9ba; }
+  main {
+    flex: 1;
+    width: 100%;
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 18px 14px 28px;
+  }
+  .alt {
+    text-align: center;
+    color: var(--soluk);
+    font-size: 13px;
+    padding: 0 14px 22px;
+  }
+  .kart {
+    background: var(--kart);
+    border: 1px solid var(--cizgi);
+    border-radius: var(--yaricap);
+    box-shadow: var(--golge);
+    padding: 18px;
+    margin-bottom: 14px;
+  }
+  .kart h1 { font-size: 20px; margin: 0 0 6px; color: var(--yesil-koyu); }
+  .not { color: var(--soluk); font-size: 15px; margin: 0 0 14px; }
+  .yukleniyor {
+    text-align: center;
+    color: var(--soluk);
+    padding: 26px 10px;
+    font-size: 16px;
+  }
+  .rozet {
+    display: inline-block;
+    padding: 4px 12px;
+    border-radius: 999px;
+    font-size: 14px;
+    font-weight: 600;
+    background: var(--yesil-acik);
+    color: var(--yesil);
+  }
+  .rozet.kirmizi { background: var(--kirmizi-acik); color: var(--kirmizi); }
+  .rozet.turuncu { background: var(--turuncu-acik); color: var(--turuncu); }
+  .hisse-ust {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+    border-bottom: 1px solid var(--cizgi);
+    padding-bottom: 12px;
+    margin-bottom: 6px;
+  }
+  .hisse-ust .buyuk {
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--yesil-koyu);
+    font-variant-numeric: tabular-nums;
+  }
+  .hisse-ust .etiket { color: var(--soluk); font-size: 14px; }
+  dl { margin: 0; }
+  .satir {
+    display: grid;
+    grid-template-columns: 130px 1fr;
+    gap: 4px 12px;
+    padding: 11px 0;
+    border-bottom: 1px solid #f0ece1;
+  }
+  .satir:last-child { border-bottom: 0; }
+  .satir dt { color: var(--soluk); font-size: 15px; margin: 0; }
+  .satir dd { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
+  .dugme {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 12px 18px;
+    margin-top: 12px;
+    border-radius: 11px;
+    background: var(--yesil);
+    color: #fff;
+    font-size: 17px;
+    font-weight: 700;
+    text-decoration: none;
+    text-align: center;
+    border: 0;
+    width: 100%;
+    cursor: pointer;
+  }
+  .dugme:active { background: var(--yesil-koyu); }
+  .dugme.ikincil {
+    background: #fff;
+    color: var(--yesil);
+    border: 2px solid var(--yesil);
+  }
+  .dugme:focus-visible, a:focus-visible {
+    outline: 3px solid #b58a00;
+    outline-offset: 2px;
+  }
+  .hata-baslik { color: var(--kirmizi); font-size: 19px; margin: 0 0 6px; }
+  .ozet-ad { font-size: 22px; font-weight: 800; color: var(--yesil-koyu); }
+  .ozet-tel { font-size: 18px; color: var(--metin); font-variant-numeric: tabular-nums; }
+  .soluk { color: var(--soluk); }
+  @media (min-width: 480px) {
+    .satir { grid-template-columns: 150px 1fr; }
+    body { font-size: 18px; }
+  }
+</style>
+</head>
+<body>
+
+<header class="ust">
+  <img src="icons/icon-192.png" alt="" aria-hidden="true" width="38" height="38">
+  <div>
+    <strong>ÇATI Kurban</strong>
+    <span>Hisse Bilgisi</span>
+  </div>
+</header>
+
+<main id="kok">
+  <div class="kart yukleniyor" role="status">Yükleniyor…</div>
+</main>
+
+<footer class="alt">ÇATI Kurban Organizasyonu</footer>
+
+<script src="js/hisse.js?v=20261223a"></script>
+</body>
+</html>

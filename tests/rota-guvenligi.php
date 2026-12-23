@@ -91,9 +91,9 @@ t('toplam rota sayısı 60+', function () use ($tum) {
 
 echo "\n[Rota Güvenliği] Açık rotalar (beyaz liste)\n";
 
-t('yalnız 2 rota açık: /saglik ve /giris', function () use ($acik) {
+t('yalnız 3 rota açık: /saglik, /giris ve /public/hisse', function () use ($acik) {
     sort($acik);
-    $beklenen = ['/giris', '/saglik'];
+    $beklenen = ['/giris', '/saglik', '/public/hisse'];
     sort($beklenen);
     esit($beklenen, $acik);
 });
@@ -102,6 +102,20 @@ t('/saglik açık listede', function () use ($acik) {
 });
 t('/giris açık listede', function () use ($acik) {
     esit(true, in_array('/giris', $acik, true));
+});
+t('/public/hisse açık listede (imzalı bağlantı, hesap gerekmez)', function () use ($acik) {
+    esit(true, in_array('/public/hisse', $acik, true));
+});
+t('/public/hisse yalnız GET: yazma rotası yok', function () {
+    $kaynak = file_get_contents(dirname(__DIR__) . '/app/api/routes-misafir.php');
+    if ($kaynak === false) throw new RuntimeException('routes-misafir.php okunamadı');
+    esit(1, preg_match_all('/\$api->get\(\s*[\'"]\/public\/hisse[\'"]/', $kaynak));
+    esit(0, preg_match('/\$api->(post|put|delete)\(/', $kaynak));
+});
+t('/public/hisse kaynağı veri yazmıyor (yalnız okuma)', function () {
+    $kaynak = file_get_contents(dirname(__DIR__) . '/app/api/routes-misafir.php');
+    if ($kaynak === false) throw new RuntimeException('routes-misafir.php okunamadı');
+    esit(0, preg_match('/\b(INSERT|UPDATE|DELETE|DROP|ALTER|TRUNCATE)\b/i', $kaynak));
 });
 
 echo "\n[Rota Güvenliği] Daha önce açık kalmış uçlar KAPALI mı?\n";

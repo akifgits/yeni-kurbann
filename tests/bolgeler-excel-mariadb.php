@@ -22,9 +22,10 @@ declare(strict_types=1);
  * sıralama; bölge seçimi (?region_id: yalnız o bölgenin satırları; saha
  * başka bölgeyi istese bile o bölgeyi göremez; geçersiz kimlik 422);
  * XLSX başlıkları; ZIP imzası;
- * satır başına harita QR'ı (adresi boş satırda yok), QR PNG'lerinin ve
- * anchor'ların tek tip ölçüsü; QR içeriğinin kaynak adresten üretilen harita
- * bağlantısı olduğu; site QR ucu; drawing parçası ve sayfa bağlantısı.
+ * hisse başına imzalı misafir bağlantısı QR'ı (hissesiz satırda adres olsa da
+ * yok), QR PNG'lerinin ve anchor'ların tek tip ölçüsü; QR içeriğinin
+ * hisse.html?h=...&b=...&i=... olduğu; site QR ucu; drawing parçası ve sayfa
+ * bağlantısı.
  */
 
 $kok = dirname(__DIR__) . '/app/src';
@@ -34,6 +35,7 @@ require_once $kok . '/AppError.php';
 require_once $kok . '/Db.php';
 require_once $kok . '/Api.php';
 require_once $kok . '/Qr.php';
+require_once $kok . '/Imza.php';
 require_once $kok . '/Xlsx.php';
 require_once $kok . '/BolgelerExcel.php';
 
@@ -431,6 +433,7 @@ $musteriB1 = null;
 $telefonA = null;
 $telefonA2 = null;
 $adresA = null;
+$adresA2 = null;
 $adresB = null;
 $kesimA = null;
 $kesimB = null;
@@ -499,6 +502,7 @@ try {
     // Adresler bilerek farklı uzunlukta: QR sürümleri farklı çıkar, buna
     // karşın Excel'deki görüntü ve anchor boyutları aynı kalmalı.
     $adresA = 'Kısa Sokak 1 ' . $damga;
+    $adresA2 = 'Hissesiz Müşteri Adresi 2 ' . $damga;
     $adresB = 'Uzun Mahalle 2. Sokak No:2 ' . $damga . ' ' . str_repeat('Uzun', 25);
 
     $musteriId = Db::uuid();
@@ -506,10 +510,12 @@ try {
         'INSERT INTO customers (id, name, phone, address, region_id) VALUES (?,?,?,?,?)',
         [$musteriId, $musteriA1, $telefonA, $adresA, $bolgeAId]
     );
+    // Hissesiz müşterinin de adresi var: QR artık adrese değil hisseye bağlı,
+    // bu satırda QR/anchor OLMAMALI.
     $musteri2Id = Db::uuid();
     Db::exec(
-        'INSERT INTO customers (id, name, phone, region_id) VALUES (?,?,?,?)',
-        [$musteri2Id, $musteriA2, $telefonA2, $bolgeAId]
+        'INSERT INTO customers (id, name, phone, address, region_id) VALUES (?,?,?,?,?)',
+        [$musteri2Id, $musteriA2, $telefonA2, $adresA2, $bolgeAId]
     );
     $musteriBId = Db::uuid();
     Db::exec(
@@ -589,7 +595,7 @@ try {
         [hash('sha256', $biletSaha), $sahaId, 'bolge-excel-saha']
     );
 
-    echo "  · İki bölge, iki sürücü, üç müşteri (biri adressiz), iki hisse, iki kesim sırası ve üç oturum bileti eklendi.\n";
+    echo "  · İki bölge, iki sürücü, üç müşteri (biri hissesiz), iki hisse, iki kesim sırası ve üç oturum bileti eklendi.\n";
 
     $sunucu = sunucuBaslat($gecici);
     $adres = 'http://127.0.0.1:' . $sunucu['port'] . '/api/regions/excel';
@@ -628,7 +634,10 @@ try {
     // ---------------------------------------------------------------
     echo "\n[Admin İndirmesi]\n";
 
+    // QR içeriği zamana bağlı (30 gün): istek penceresi testte saklanır.
+    $t0 = time();
     $yanit = httpIste($adres, $biletAdmin);
+    $t1 = time();
     $xlsx = $yanit['govde'];
 
     t('admin oturumla 200 döner', function () use ($yanit): void {
@@ -675,12 +684,13 @@ try {
         static fn(string $ad): bool => str_starts_with($ad, 'xl/media/')
     ));
 
-    // Tohum: iki müşterinin adresi dolu (A bölgesi hisseli + B bölgesi hisseli),
-    // bir müşterinin adresi yok. QR yalnız adresli satırlarda olmalı.
-    $adresliSatirSayisi = 2;
+    // Tohum: iki hisseli satır (A ve B bölgesi) + bir hissesiz müşteri.
+    // Hissesiz müşterinin adresi de dolu; QR artık hisseye bağlı olduğundan
+    // o satırda QR/anchor olmamalı.
+    $hisseSatirSayisi = 2;
 
-    t('xl/media altında adresli satır sayısı kadar PNG var', function () use ($medya, $adresliSatirSayisi): void {
-        esit($adresliSatirSayisi, count($medya));
+    t('xl/media altında hisseli satır sayısı kadar PNG var', function () use ($medya, $hisseSatirSayisi): void {
+        esit($hisseSatirSayisi, count($medya));
         foreach ($medya as $ad) {
             esit(true, str_ends_with($ad, '.png'), $ad);
         }
@@ -697,13 +707,14 @@ try {
             esit($ilk, $g, 'boyutlar farklı: ' . $ad);
         }
     });
-    t('farklı QR sürümleri aynı PNG boyutuna getirildi', function () use ($adresA, $adresB): void {
-        $a = count(Qr::matris(BolgelerExcel::haritaAdresi((string)$adresA)));
-        $b = count(Qr::matris(BolgelerExcel::haritaAdresi((string)$adresB)));
-        esit(false, $a === $b, 'QR sürümleri aynı çıktı; boyut kanıtı zayıf olur');
+    t('farklı QR sürümleri aynı PNG boyutuna getirildi', function (): void {
+        // Kısa içerik küçük sürüm, uzun içerik büyük sürüm: tuval yine sabit.
+        $kisa = 'k';
+        $uzun = str_repeat('a', 180);
+        esit(false, count(Qr::matris($kisa)) === count(Qr::matris($uzun)), 'QR sürümleri aynı çıktı; boyut kanıtı zayıf olur');
         esit(
-            pngBoyut(Qr::png(BolgelerExcel::haritaAdresi((string)$adresA), BolgelerExcel::QR_MODUL, 4, BolgelerExcel::QR_TUVAL_PX)),
-            pngBoyut(Qr::png(BolgelerExcel::haritaAdresi((string)$adresB), BolgelerExcel::QR_MODUL, 4, BolgelerExcel::QR_TUVAL_PX))
+            pngBoyut(Qr::png($kisa, BolgelerExcel::QR_MODUL, 4, BolgelerExcel::QR_TUVAL_PX)),
+            pngBoyut(Qr::png($uzun, BolgelerExcel::QR_MODUL, 4, BolgelerExcel::QR_TUVAL_PX))
         );
     });
 
@@ -792,26 +803,26 @@ try {
         esit(true, str_contains($sheetRels, '../drawings/drawing1.xml'));
         esit(true, str_contains($sheetRels, 'relationships/drawing'));
     });
-    t('drawing her adresli satır için bir anchor gömer (F sütunu)', function () use ($drawing, $adresliSatirSayisi): void {
-        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:oneCellAnchor>'));
-        esit($adresliSatirSayisi, substr_count($drawing, '<xdr:col>5</xdr:col>'));
+    t('drawing her hisseli satır için bir anchor gömer (F sütunu)', function () use ($drawing, $hisseSatirSayisi): void {
+        esit($hisseSatirSayisi, substr_count($drawing, '<xdr:oneCellAnchor>'));
+        esit($hisseSatirSayisi, substr_count($drawing, '<xdr:col>5</xdr:col>'));
     });
-    t('bütün anchor ext ölçüleri aynı', function () use ($drawing, $adresliSatirSayisi): void {
+    t('bütün anchor ext ölçüleri aynı', function () use ($drawing, $hisseSatirSayisi): void {
         preg_match_all('/<xdr:ext cx="(\d+)" cy="(\d+)"\/>/', $drawing, $m, PREG_SET_ORDER);
-        esit($adresliSatirSayisi, count($m));
+        esit($hisseSatirSayisi, count($m));
         $beklenen = (string)(BolgelerExcel::QR_TUVAL_PX * 9525);
         foreach ($m as $e) {
             esit($beklenen, $e[1]);
             esit($beklenen, $e[2]);
         }
     });
-    t('anchor\'lar adresli satırlara hizalı, adressiz satırda yok', function () use ($sheet, $drawing, $musteriA1, $musteriB1, $musteriA2): void {
+    t('anchor\'lar hisseli satırlara hizalı, hissesiz satırda (adres olsa da) yok', function () use ($sheet, $drawing, $musteriA1, $musteriB1, $musteriA2): void {
         foreach ([$musteriA1, $musteriB1] as $ad) {
             $r = musteriSatirNo($sheet, (string)$ad);
             esit(true, str_contains($drawing, '<xdr:row>' . ($r - 1) . '</xdr:row>'), $ad);
         }
         $r = musteriSatirNo($sheet, (string)$musteriA2);
-        esit(false, str_contains($drawing, '<xdr:row>' . ($r - 1) . '</xdr:row>'), 'adressiz satırda anchor var');
+        esit(false, str_contains($drawing, '<xdr:row>' . ($r - 1) . '</xdr:row>'), 'hissesiz satırda anchor var');
     });
     t('drawing ilişkileri her görseli medyaya bağlar', function () use ($drawingRels, $medya): void {
         esit(count($medya), substr_count($drawingRels, 'relationships/image'));
@@ -819,26 +830,40 @@ try {
             esit(true, str_contains($drawingRels, '../media/' . basename($ad)), $ad);
         }
     });
-    t('QR içeriği adresten üretilen harita bağlantısı (bayt birebir)', function () use (
-        $parcalar, $sheet, $musteriA1, $musteriB1, $adresA, $adresB
+    t('QR içeriği imzalı misafir bağlantısı (bayt birebir)', function () use (
+        $parcalar, $sheet, $musteriA1, $musteriB1, $hisseAId, $hisseBId, $t0, $t1
     ): void {
-        foreach ([[$musteriA1, $adresA], [$musteriB1, $adresB]] as [$ad, $adres]) {
+        foreach ([[$musteriA1, $hisseAId], [$musteriB1, $hisseBId]] as [$ad, $hisseId]) {
             $r = musteriSatirNo($sheet, (string)$ad);
-            $beklenen = Qr::png(
-                BolgelerExcel::haritaAdresi((string)$adres),
-                BolgelerExcel::QR_MODUL,
-                4,
-                BolgelerExcel::QR_TUVAL_PX
-            );
-            esit($beklenen, $parcalar['xl/media/qr-satir-' . $r . '.png'] ?? null, (string)$ad);
+            $png = $parcalar['xl/media/qr-satir-' . $r . '.png'] ?? null;
+            esit(true, $png !== null, 'medya yok: ' . $ad);
+
+            // b, istek anında time()+30 gün: istek penceresindeki adayları dene.
+            $ilk = $t0 + Imza::GECERLILIK;
+            $son = min($t1, $t0 + 120) + Imza::GECERLILIK;
+            $bulunan = null;
+            for ($b = $ilk; $b <= $son; $b++) {
+                $beklenen = Qr::png(
+                    Imza::baglantiAdresi((string)$hisseId, $b),
+                    BolgelerExcel::QR_MODUL,
+                    4,
+                    BolgelerExcel::QR_TUVAL_PX
+                );
+                if ($beklenen === $png) {
+                    $bulunan = $b;
+                    break;
+                }
+            }
+            esit(true, $bulunan !== null, 'QR imzalı bağlantıyla eşleşmedi: ' . $ad);
         }
     });
-    t('harita bağlantısı biçimi ve boş adres davranışı', function () use ($adresA): void {
-        esit(
-            'https://www.google.com/maps/search/?api=1&query=' . rawurlencode((string)$adresA),
-            BolgelerExcel::haritaAdresi((string)$adresA)
-        );
-        esit('', BolgelerExcel::haritaAdresi('   '));
+    t('imzalı bağlantı biçimi ve imza doğrulaması', function () use ($hisseAId): void {
+        $bitis = time() + Imza::GECERLILIK;
+        $url = Imza::baglantiAdresi((string)$hisseAId, $bitis);
+        esit(1, preg_match('#/hisse\.html\?h=([0-9a-f-]{36})&b=(\d+)&i=([a-f0-9]{64})$#', $url, $m), $url);
+        esit($hisseAId, $m[1]);
+        esit($bitis, (int)$m[2]);
+        esit(true, Imza::dogrula($m[1], (int)$m[2], $m[3]));
     });
 
     // ---------------------------------------------------------------
@@ -861,7 +886,7 @@ try {
         esit(false, str_contains($s, (string)$bolgeA), 'bölge adı yazılı');
         esit(false, str_contains($s, (string)$bolgeB), 'bölge adı yazılı');
         $medya = array_filter(array_keys($p), static fn(string $ad): bool => str_starts_with($ad, 'xl/media/'));
-        esit(1, count($medya), 'A bölgesinde adresli tek satır var');
+        esit(1, count($medya), 'A bölgesinde hisseli tek satır var');
         esit(1, substr_count((string)($p['xl/drawings/drawing1.xml'] ?? ''), '<xdr:oneCellAnchor>'));
     });
     $tekB = httpIste($adres . '?region_id=' . $bolgeBId, $biletAdmin);
@@ -917,7 +942,7 @@ try {
         esit(false, str_contains($sahaSheet, (string)$musteriB1));
         esit(false, str_contains($sahaSheet, (string)$adresB));
 
-        // Saha bölgesinde adresli tek satır var: tek QR.
+        // Saha bölgesinde hisseli tek satır var: tek QR.
         $sahaMedya = array_filter(
             array_keys($sahaParcalar),
             static fn(string $ad): bool => str_starts_with($ad, 'xl/media/')

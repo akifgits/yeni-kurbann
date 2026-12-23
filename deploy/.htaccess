@@ -4,6 +4,10 @@
 <IfModule mod_rewrite.c>
   RewriteEngine On
 
+  # PWA service worker: açılış sınamasından muaf tut (kayıt isteği HTML almasın)
+  RewriteCond %{REQUEST_URI} ^/sw\.js$ [NC]
+  RewriteRule .* - [L]
+
   # Authorization başlığını PHP'ye taşı (bazı paylaşımlı hostinglerde düşüyor)
   RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
 
@@ -38,6 +42,13 @@ Options -Indexes
   Header always set Referrer-Policy "no-referrer"
   Header always set Permissions-Policy "geolocation=(), microphone=(), camera=(self)"
 </IfModule>
+
+# Misafir hisse sayfası önbelleğe alınmaz (kişisel veri API'den gelir)
+<Files "hisse.html">
+  <IfModule mod_headers.c>
+    Header always set Cache-Control "no-store"
+  </IfModule>
+</Files>
 
 # utf8
 AddDefaultCharset UTF-8

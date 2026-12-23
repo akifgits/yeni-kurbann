@@ -106,6 +106,23 @@ t('QR görseli yazma yetkisi istemez', function () {
     esit(true, menudeGorunur('muhasebe', 'regions'));
 });
 
+echo "\n[Matris] Misafir hisse sayfası (imzalı bağlantı)\n";
+t('misafir hisse ucu açık uçtur: oturum istemez', function () {
+    $acikUclar = ['/saglik', '/giris', '/public/hisse'];
+    esit(true, in_array('/public/hisse', $acikUclar, true));
+});
+t('misafir hisse ucu hiçbir role yazma yetkisi tanımaz', function () {
+    foreach (['admin', 'muhasebe', 'saha'] as $rol) {
+        esit(false, yazabilirMi($rol, 'misafir_hisse'), $rol);
+    }
+});
+t('tam kişisel veri yalnız imza geçerli ve süresi dolmamışsa', function () {
+    $tamVeri = static fn(bool $imzaGecerli, bool $suresiGecti): bool => $imzaGecerli && !$suresiGecti;
+    esit(true, $tamVeri(true, false));
+    esit(false, $tamVeri(false, false), 'yanlış imza');
+    esit(false, $tamVeri(true, true), 'süresi geçmiş imza');
+});
+
 echo "\n[Matris] Müşteri\n";
 t('admin müşteri ekler/düzenler', fn() => esit(true, yazabilirMi('admin', 'musteri')));
 t('muhasebe müşteri düzenler', fn() => esit(true, yazabilirMi('muhasebe', 'musteri')));

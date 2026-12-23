@@ -35,5 +35,13 @@ return [
         'giris_pencere'    => 600,  // saniye
         'genel_istek'      => 120,  // dakikada
         'genel_pencere'    => 60,
+        'misafir_deneme'   => 60,   // dakikada (imzalı misafir hisse sayfası)
+        'misafir_pencere'  => 60,   // saniye
+    ],
+
+    // Misafir hisse bağlantısı imzası: boşsa tc.key'den türetilir
+    // (sha256(tc.key . '|qr-imza-v1')). IMZA_ANAHTAR ortam değişkeni önceliklidir.
+    'imza' => [
+        'anahtar' => '',
     ],
 ];

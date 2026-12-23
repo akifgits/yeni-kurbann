@@ -38,6 +38,7 @@ final class Config
             'db.port' => 'DB_PORT',
             'tc.key'  => 'TC_ENCRYPTION_KEY',
             'tc.pepper' => 'TC_HASH_PEPPER',
+            'imza.anahtar' => 'IMZA_ANAHTAR',
             'app.base_url' => 'APP_BASE_URL',
         ];
         foreach ($envMap as $yol => $degisken) {
