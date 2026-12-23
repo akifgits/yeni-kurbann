@@ -714,7 +714,7 @@ async function anaSayfaCiz() {
 
   mCiz(`
     <div class="m-sayfa">
-      ${mBaslikHtml('Kurban Takip Mobil', '', '<img class="m-logo" src="icons/logo.png" alt="" aria-hidden="true" width="34" height="34">')}
+      ${mBaslikHtml('ÇATI Kurban - Mobil Takip', '', '<img class="m-logo" src="icons/icon-192.png" alt="" aria-hidden="true" width="34" height="34">')}
       <p class="m-hosgeldin soluk">${e(u.full_name || u.email || '')}${u.role ? ' · ' + e(u.role) : ''}</p>
 
       <section class="kart m-qr-karo" aria-label="QR okutma bilgisi">
@@ -1016,7 +1016,7 @@ function detayVerisiniCiz(h, gecmis, shareId) {
       <section class="kart" aria-label="Hisse kimliği">
         <div class="kart-govde">
           <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap">
-            <span style="font-size:28px;font-weight:800;line-height:1.1">${e(mKesimSirasiMetni(h.kesim_sirasi))}</span>
+            <span style="font-size:28px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums">${e(mKesimSirasiMetni(h.kesim_sirasi))}</span>
             <span class="soluk">Kesim Sırası</span>
             <span class="sag soluk" style="font-weight:600">Hisse ${e(mHisseYazisi(h))}</span>
           </div>
@@ -1266,7 +1266,7 @@ async function bolgeListesiCiz() {
           <div class="m-satir">
             <button type="button" class="m-satir-ana" data-ac="${e(h.id)}" aria-label="Hisse detayını aç">
               <span class="m-satir-ust">
-                <span style="font-size:22px;font-weight:800;line-height:1.1">${e(mKesimSirasiMetni(h.kesim_sirasi))}</span>
+                <span style="font-size:22px;font-weight:800;line-height:1.1;font-variant-numeric:tabular-nums">${e(mKesimSirasiMetni(h.kesim_sirasi))}</span>
                 <span class="soluk">Hisse ${e(mHisseYazisi(h))}</span>
                 <span style="margin-left:auto">${mTeslimRozet(h)}</span>
               </span>
