@@ -43,6 +43,20 @@
     return String(tel || '');
   }
 
+  function telefonWaSms(tel) {
+    var d = String(tel || '').replace(/\D+/g, '');
+    if (d.length === 11 && d.charAt(0) === '0') {
+      d = '90' + d.slice(1);
+    } else if (d.length === 10) {
+      d = '90' + d;
+    } else if (d.length === 12 && d.indexOf('90') === 0) {
+      // zaten uluslararasi TR bicimi
+    } else {
+      return '';
+    }
+    return d;
+  }
+
   function kesimSirasiMetni(v) {
     if (v === null || v === undefined || v === '') return '—';
     var n = Number(v);
@@ -87,6 +101,16 @@
         + e(h.adres) + ' <span aria-hidden="true">📍</span></a>'
       : '<span class="soluk">Adres yok</span>';
 
+    var telGoster = h.telefon ? e(telefonBicim(h.telefon)) : '<span class="soluk">Telefon yok</span>';
+    var telNorm = telefonWaSms(h.telefon);
+    var telHareket = '';
+    if (h.telefon && telNorm) {
+      telHareket = '<div class="tel-hareket">'
+        + '<a class="dugme kucuk" href="https://wa.me/' + e(telNorm) + '" target="_blank" rel="noopener">WhatsApp</a>'
+        + '<a class="dugme kucuk ikincil" href="sms:+' + e(telNorm) + '">SMS</a>'
+        + '</div>';
+    }
+
     var govde = '<div class="hisse-ust">'
       + '<span><span class="buyuk">' + e(h.hisse_no) + '</span>'
       + ' <span class="etiket">Hisse No</span></span>'
@@ -97,7 +121,7 @@
       + satir('Aşama', e(h.asama_etiket || h.asama || '—'))
       + satir('Teslim Durumu', e(teslim || 'Bekliyor'))
       + satir('Müşteri', e(h.musteri || '—'))
-      + satir('Telefon', h.telefon ? e(telefonBicim(h.telefon)) : '<span class="soluk">Telefon yok</span>')
+      + satir('Telefon', telGoster + telHareket)
       + satir('Adres', adres)
       + '</dl>';
 
