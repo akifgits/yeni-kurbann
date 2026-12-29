@@ -46,8 +46,8 @@ Gorunum.musteriler = async function (hedef) {
 
     await listele();
 
-    hedef.querySelector('#m-ara').addEventListener('input', debounce(v => {
-      arama = v; listele();
+    hedef.querySelector('#m-ara').addEventListener('input', debounce(ev => {
+      arama = (ev.target ? ev.target.value : ''); listele();
     }, 300));
 
     hedef.querySelector('#m-bolge').addEventListener('change', ev => {

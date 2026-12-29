@@ -28,7 +28,9 @@ final class Customers
         // Arama: ad / telefon
         $ara = Repo::arama($q['q'] ?? null);
         if ($ara !== null) {
-            $kosul .= ' AND (c.name LIKE ? OR c.phone LIKE ?)';
+            // i / İ / ı / I tek harfe indirgenir: "akif" -> "AKIF" ve "akıf" -> "AKIF" bulsun
+            $kosul .= " AND (REPLACE(LOWER(c.name), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i')"
+                    . " OR REPLACE(LOWER(c.phone), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i'))";
             $params[] = $ara;
             $params[] = $ara;
         }

@@ -42,7 +42,7 @@ Gorunum.hayvanlar = async function (hedef) {
 
     await listele();
 
-    hedef.querySelector('#h-ara').addEventListener('input', debounce(v => { arama = v; listele(); }, 300));
+    hedef.querySelector('#h-ara').addEventListener('input', debounce(ev => { arama = (ev.target ? ev.target.value : ''); listele(); }, 300));
     hedef.querySelectorAll('[data-tur]').forEach(b => {
       b.addEventListener('click', () => { tur = b.dataset.tur; ciz(); });
     });
