@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="tr"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#05392a">
+<meta name="robots" content="noindex">
+<title>ÇATI Kurban - Mobil Takip Mobil (Test1)</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+*{box-sizing:border-box;margin:0}
+body{font:16px/1.45 system-ui,sans-serif;background:#f5f7f6;color:#0c2a1f;padding-bottom:calc(100px + env(safe-area-inset-bottom))}
+header{position:sticky;top:0;z-index:2;background:#05392a;color:#fff;padding:calc(11px + env(safe-area-inset-top)) 24px 11px;display:flex;gap:14px;align-items:center;font-weight:700;font-size:18px}
+header img{width:44px;height:44px;border-radius:12px;background:#fff}
+main{max-width:520px;margin:auto;padding:16px 20px;display:grid;gap:14px}
+.kart{background:#fff;border:1px solid #e0e8e4;border-radius:14px;padding:16px;display:grid;gap:12px;width:100%}
+button,.btn,input,a.btn{font:inherit;font-weight:600;padding:12px;border-radius:12px;border:1px solid #dbe4df;background:#fff;color:inherit;text-align:center;text-decoration:none;cursor:pointer}
+input{width:100%;font-weight:400}
+label{display:grid;gap:6px;font-size:14px}
+label b{color:#c22}
+.ana{background:#0d5c44;border-color:#0d5c44;color:#fff}
+.iki{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.satir{display:flex;justify-content:space-between;align-items:center;text-align:left}
+.satir strong{font-size:26px;color:#0d5c44}
+small{color:#64756d;font-weight:400}
+summary{font-weight:700;cursor:pointer}
+details>*:not(summary){margin-top:10px}
+#liste button{display:block;width:100%;text-align:left;margin-top:8px}
+#durum{position:fixed;left:20px;right:20px;bottom:calc(84px + env(safe-area-inset-bottom));background:#0c2a1f;color:#fff;padding:10px;border-radius:10px;text-align:center;z-index:3}
+#durum:empty{display:none}
+nav{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-width:520px;margin:auto;display:grid;grid-template-columns:repeat(3,1fr);background:#fff;border:2px solid #2f9e44;border-radius:30px;padding:5px}
+nav button{border:0}
+button:disabled{opacity:.4}
+dialog{width:min(94vw,480px);max-height:92dvh;border:0;border-radius:18px;padding:0;color:inherit;margin:auto}
+dialog::backdrop{background:#0009}
+.bas{background:#05392a;color:#fff;padding:12px 16px;display:flex;justify-content:space-between;align-items:center;font-weight:700}
+.bas button{background:#ffffff22;border:0;color:#fff;padding:6px 14px}
+.ic{padding:14px;display:grid;gap:12px}
+.rozet{display:flex;gap:8px;font-size:13px;font-weight:700}
+.rozet span{padding:4px 12px;border-radius:20px;background:#e8f3ee}
+#dSira{background:#05392a;color:#fff}
+#dDurum{margin-left:auto;background:#fff1c2;color:#8a4b00}
+#dDurum.tamam{background:#d5f5e0;color:#05603a}
+dl{background:#f7f9f8;border-radius:14px;padding:14px}
+dt{font-size:12px;color:#8696a0;margin-top:8px}
+dd{overflow-wrap:anywhere}
+#dAd{font-size:19px;font-weight:700}
+#dTel{font-size:18px;font-weight:700;color:#0d5c44}
+.wa{background:#ecfdf3;color:#05603a}.sm{background:#eff8ff;color:#075985}
+#oku .ic{overflow:auto;max-height:72dvh}
+#oku ol,#oku ul{padding-left:20px;display:grid;gap:8px}
+#okuAc{background:#fff8dc;border-color:#e8c547}
+</style></head><body>
+<div style="background:#fff7ed;color:#9a3412;text-align:center;font-weight:800;padding:8px 12px;font-size:14px;letter-spacing:.02em">Mobil (Test1)</div>
+
+<header><img src="icon-192.png" alt="">ÇATI Kurban - Mobil Takip</header>
+<main>
+<button class="kart" id="okuAc" type="button">ℹ️ Önce burayı oku</button>
+<section class="kart">
+  <button class="ana" id="okut">📷 QR Okut</button>
+  <div id="kamera"></div>
+  <label style="display:block"><input type="checkbox" id="oto" style="width:auto" checked> QR okununca haritayı hemen aç</label>
+</section>
+<form class="kart" id="ac">
+  <strong>Kesim Sırası / Hisse No ile Aç</strong>
+  <label><span>Kesim Sırası <b>*</b></span><input id="sira" inputmode="numeric" placeholder="Örn. 10" required></label>
+  <label><span>Hisse No <b>*</b></span><input id="hisse" placeholder="Örn. 2" required></label>
+  <button class="ana">Hisseyi Aç</button>
+</form>
+<details class="kart">
+  <summary>Excel Tablosu Yükle<br><small>.xlsx, .xls veya .csv dosyası</small></summary>
+  <p><small>Beklenen sütunlar: <b>Kesim Sırası, Hisse No, Müşteri, Telefon, Adres, QR</b>. Liste bu telefonun hafızasına kaydedilir.</small></p>
+  <div class="iki">
+    <label class="btn">Excel Seç ve Yükle<input type="file" id="dosya" accept=".xlsx,.xls,.csv" hidden></label>
+    <button id="ornek" type="button">Örnek Excel İndir</button>
+  </div>
+</details>
+<button class="kart satir" id="tum"><span>Bölge Dağıtım Listem<br><small>Tüm bölgeler</small></span><strong id="nTum">0</strong></button>
+<button class="kart satir" id="bekleyen"><span>Bekleyen İşlemler</span><strong id="nBek">0</strong></button>
+<div id="liste"></div>
+<button class="kart" id="sil">Çıkış Yap / Verileri Temizle</button>
+</main>
+<div id="durum" role="status"></div>
+<nav><button id="wa" disabled>Whatsapp</button><button id="sms" disabled>SMS</button><button id="harita" disabled>Harita</button></nav>
+<dialog id="oku">
+  <div class="bas">Önce burayı oku</div>
+  <div class="ic">
+    <strong>ProFreeHost’a kurulum</strong>
+    <ol>
+      <li>Zip’i bilgisayarda açın.</li>
+      <li>İçindeki dosyaların hepsini sitenizin <b>htdocs</b> klasörüne yükleyin.</li>
+      <li>Siteyi mutlaka <b>https://</b> ile açın, yoksa kamera çalışmaz. Ücretsiz alt alan adlarında SSL hazır geliyor; kendi alan adınızı kullanırsanız sertifikayı ayrıca kurmanız gerekir.</li>
+      <li>Ana ekrana eklemek için iPhone’da Safari → Paylaş → Ana Ekrana Ekle, Android’de Chrome menüsü → Ana ekrana ekle.</li>
+    </ol>
+    <strong>Bilmeniz gerekenler</strong>
+    <ul>
+      <li>QR’ın içindeki yazı, Excel’deki <b>QR</b> sütunuyla aynı olmalı (bağlantıysa son parçası da yeterli). Eşleşmezse <b>Kesim Sırası-Hisse No</b> (örneğin 10-1) ile de deneniyor.</li>
+      <li>Müşteri bilgileri sunucuya gitmiyor, yalnızca yükleyen telefonda saklanıyor. Excel’i htdocs’a koymayın; her görevli kendi telefonuna yüklesin.</li>
+      <li>Teslim işaretleri de yalnızca o telefonda tutulur.</li>
+      <li>Liste güncellenirse Excel’i yeniden yüklemeniz gerekir.</li>
+      <li>İnternet bağlantısı gerekiyor.</li>
+    </ul>
+    <button class="ana" id="okudum" type="button">Okudum, devam et</button>
+  </div>
+</dialog>
+<dialog id="detay">
+  <div class="bas">Hisse &amp; Teslimat Detayı<button id="kapatD" aria-label="Kapat">✕</button></div>
+  <div class="ic">
+    <div class="rozet"><span id="dSira"></span><span id="dHisse"></span><span id="dDurum"></span></div>
+    <dl><dt>Müşteri adı</dt><dd id="dAd"></dd><dt>Telefon</dt><dd><a id="dTel"></a></dd><dt>Adres</dt><dd id="dAdres"></dd><dt>QR değeri</dt><dd id="dQr"></dd></dl>
+    <button class="ana" id="dHarita">📍 Haritada Aç</button>
+    <div class="iki"><button class="wa" id="dWa">WhatsApp</button><button class="sm" id="dSms">SMS Gönder</button></div>
+    <button class="ana" id="dTeslim"></button>
+  </div>
+</dialog>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const sade=s=>String(s??'').trim().toLocaleLowerCase('tr');
+const anahtar=s=>sade(s).replace(/[^a-zçğıöşü0-9]/g,'');
+const ALAN={sira:['kesimsırası','sıra'],hisse:['hisseno','hisse'],musteri:['müşteri','isim','adsoyad'],tel:['telefon'],adres:['adres'],qr:['qr','qrkod','qrdeğeri']};
+const kimlik=o=>sade(o.sira)+'-'+sade(o.hisse);
+let veri=[],secili=null,tarayici=null,gorunum='',sayac;
+try{veri=JSON.parse(localStorage.getItem('veri'))||[];$('oto').checked=localStorage.getItem('oto')!=='0'}catch(e){}
+function durum(m){clearTimeout(sayac);$('durum').textContent=m;sayac=setTimeout(()=>$('durum').textContent='',5000)}
+function sakla(k,v){try{localStorage.setItem(k,v)}catch(e){durum('Telefon hafızasına kaydedilemedi.')}}
+const kaydet=()=>sakla('veri',JSON.stringify(veri));
+
+$('dosya').onchange=async e=>{
+  const f=e.target.files[0];if(!f)return;
+  try{
+    const b=await f.arrayBuffer();
+    const wb=f.name.toLowerCase().endsWith('.csv')?XLSX.read(new TextDecoder().decode(b),{type:'string',raw:true}):XLSX.read(b);
+    const t=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:false,defval:''});
+    const bas=t.findIndex(r=>r.some(h=>ALAN.adres.includes(anahtar(h))));
+    if(bas<0)throw new Error('"Adres" sütunu bulunamadı.');
+    const h=t[bas].map(anahtar),yer={};
+    for(const k in ALAN)yer[k]=h.findIndex(x=>ALAN[k].includes(x));
+    const eski=new Map(veri.filter(o=>o.teslim).map(o=>[kimlik(o),o.musteri]));
+    veri=t.slice(bas+1).map(r=>{const o={};for(const k in yer)o[k]=String(r[yer[k]]??'').trim();o.teslim=eski.get(kimlik(o))===o.musteri;return o}).filter(o=>o.adres||o.musteri||o.qr);
+    kaydet();secili=null;ciz();durum(veri.length+' kayıt yüklendi.');
+  }catch(x){durum('Dosya okunamadı: '+x.message)}
+  e.target.value='';
+};
+$('ornek').onclick=()=>{
+  const wb=XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb,XLSX.utils.aoa_to_sheet([['Kesim Sırası','Hisse No','Müşteri','Telefon','Adres','QR'],['10','1','Örnek Müşteri','05320000000','Odunpazarı, Eskişehir','10-1']]),'Liste');
+  XLSX.writeFile(wb,'ornek-liste.xlsx');
+};
+
+function ac(s,qrdan){
+  if(s.length!==1)return durum(s.length?'Birden fazla satır eşleşti. Excel\'i kontrol edin.':'Listede bulunamadı.');
+  secili=s[0];ciz();$('detay').showModal();
+  if(qrdan&&$('oto').checked)harita();
+}
+$('ac').onsubmit=e=>{
+  e.preventDefault();
+  if(!veri.length)return durum('Önce Excel dosyasını yükleyin.');
+  ac(veri.filter(o=>kimlik(o)===sade($('sira').value)+'-'+sade($('hisse').value)));
+};
+function bul(m){
+  const son=x=>sade(x).split(/[\/=#]/).filter(Boolean).pop();
+  let s=veri.filter(o=>o.qr&&sade(o.qr)===sade(m));
+  if(!s.length)s=veri.filter(o=>o.qr&&son(o.qr)===son(m));
+  if(!s.length)s=veri.filter(o=>kimlik(o)===son(m));
+  return s;
+}
+async function kapat(){
+  const t=tarayici;tarayici=null;
+  if(t){try{await t.stop();t.clear()}catch(e){}}
+  $('okut').textContent='📷 QR Okut';
+}
+$('okut').onclick=async()=>{
+  if(tarayici)return kapat();
+  if(!veri.length)return durum('Önce Excel dosyasını yükleyin.');
+  try{
+    tarayici=new Html5Qrcode('kamera');
+    $('okut').textContent='Kamerayı kapat';
+    let bitti=false;
+    await tarayici.start({facingMode:'environment'},{fps:10,qrbox:{width:230,height:230}},async m=>{
+      if(bitti)return;bitti=true;
+      await kapat();ac(bul(m),true);
+    });
+  }catch(e){tarayici=null;$('okut').textContent='📷 QR Okut';durum('Kamera açılamadı. https:// adresini ve kamera iznini kontrol edin.')}
+};
+
+function tel(){
+  let n=(secili?.tel||'').split(/[\/,;]/)[0].replace(/\D/g,'').replace(/^00/,'').replace(/^0/,'');
+  if(n.length===10)n='90'+n;
+  return n.length>=11?n:'';
+}
+const mesaj=()=>encodeURIComponent('Merhaba '+secili.musteri+', ÇATI Kurban: hissenizin teslimatı için yazıyoruz.');
+function harita(){if(secili?.adres)location.href='https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(secili.adres)}
+$('harita').onclick=$('dHarita').onclick=harita;
+$('wa').onclick=$('dWa').onclick=()=>location.href='https://wa.me/'+tel()+'?text='+mesaj();
+$('sms').onclick=$('dSms').onclick=()=>location.href='sms:+'+tel()+'?&body='+mesaj();
+$('kapatD').onclick=()=>$('detay').close();
+$('dTeslim').onclick=()=>{secili.teslim=!secili.teslim;kaydet();ciz()};
+
+function ciz(){
+  $('nTum').textContent=veri.length;
+  $('nBek').textContent=veri.filter(o=>!o.teslim).length;
+  const l=$('liste');l.textContent='';
+  if(gorunum)veri.filter(o=>gorunum==='tum'||!o.teslim).forEach(o=>{
+    const b=document.createElement('button');
+    b.textContent=(o.teslim?'✅ ':'')+'Sıra '+o.sira+', hisse '+o.hisse+': '+o.musteri;
+    b.onclick=()=>ac([o]);l.append(b);
+  });
+  $('harita').disabled=$('dHarita').disabled=!secili?.adres;
+  for(const i of ['wa','sms','dWa','dSms'])$(i).disabled=!tel();
+  if(!secili)return;
+  const o=secili;
+  $('dSira').textContent='Sıra: '+(o.sira||'-');$('dHisse').textContent='Hisse: '+(o.hisse||'-');
+  $('dDurum').textContent=o.teslim?'Teslim edildi':'Bekliyor';$('dDurum').className=o.teslim?'tamam':'';
+  $('dAd').textContent=o.musteri||'-';$('dAdres').textContent=o.adres||'-';$('dQr').textContent=o.qr||'-';
+  $('dTel').textContent=o.tel?'📞 '+o.tel:'-';
+  if(tel())$('dTel').href='tel:+'+tel();else $('dTel').removeAttribute('href');
+  $('dTeslim').textContent=o.teslim?'Teslimi Geri Al':'Teslim Edildi İşaretle';
+}
+function goster(g){gorunum=gorunum===g?'':g;ciz();if(gorunum)$('liste').scrollIntoView()}
+$('tum').onclick=()=>goster('tum');
+$('bekleyen').onclick=()=>goster('bek');
+$('oto').onchange=e=>sakla('oto',e.target.checked?'1':'0');
+let onay=0;
+$('sil').onclick=()=>{
+  if(Date.now()-onay>4000){onay=Date.now();return durum('Liste ve teslim işaretleri silinecek. Onay için tekrar dokunun.')}
+  try{localStorage.removeItem('veri')}catch(e){}
+  veri=[];secili=null;gorunum='';$('ac').reset();ciz();durum('Veriler temizlendi.');
+};
+$('okuAc').onclick=()=>$('oku').showModal();
+$('okudum').onclick=()=>$('oku').close();
+$('oku').onclose=()=>sakla('okudu','1');
+ciz();
+let okundu=false;
+try{okundu=localStorage.getItem('okudu')==='1'}catch(e){}
+if(!okundu)$('oku').showModal();
+</script></body></html>

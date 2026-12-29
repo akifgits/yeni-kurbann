@@ -1,0 +1,1137 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#043927" />
+  <title>ÇATI Kurban - Mobil Takip Mobil (Test2)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Google Fonts: Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <!-- html5-qrcode (Canlı QR Okuyucu) -->
+  <script src="https://unpkg.com/html5-qrcode"></script>
+
+  <!-- SheetJS (Excel .xlsx / .xls / .csv Okuma ve Oluşturma) -->
+  <script src="https://cdn.jsdelivr.net/npm/xlsx/dist/xlsx.full.min.js"></script>
+
+  <style>
+    :root {
+      --forest: #043927;
+      --teal: #0d5c46;
+      --teal-dark: #094534;
+      --mint-bg: #f4f7f5;
+      --mint-card: #e8f3ee;
+      --mint-border: #cce3d8;
+    }
+
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      background-color: var(--mint-bg);
+      color: #11241c;
+      -webkit-tap-highlight-color: transparent;
+      padding-bottom: 92px;
+    }
+
+    /* QR Okuyucu Video Alanı İyileştirmeleri */
+    #qr-reader {
+      border: none !important;
+      border-radius: 16px;
+      overflow: hidden;
+      background: #0f172a;
+    }
+    #qr-reader video {
+      border-radius: 14px;
+      object-fit: cover;
+    }
+    #qr-reader__dashboard_section_csr button {
+      background: var(--teal) !important;
+      color: #fff !important;
+      border: none !important;
+      border-radius: 10px !important;
+      padding: 8px 14px !important;
+      font-weight: 600 !important;
+      margin-top: 8px !important;
+    }
+    #qr-reader__dashboard_section_swaplink {
+      display: none !important;
+    }
+
+    /* Alt Sabit Bar Yeşil Vurgu Çerçevesi */
+    .bottom-nav-pill {
+      border: 2.5px solid #22a83c;
+      box-shadow: 0 -4px 20px rgba(4, 57, 39, 0.12);
+    }
+
+    /* Akıcı Modallar */
+    .modal-backdrop {
+      backdrop-filter: blur(4px);
+      -webkit-backdrop-filter: blur(4px);
+    }
+    @keyframes slideUp {
+      from { transform: translateY(24px); opacity: 0; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.22s ease-out;
+    }
+  </style>
+</head>
+<body class="min-h-screen antialiased">
+<div style="background:#fff7ed;color:#9a3412;text-align:center;font-weight:800;padding:8px 12px;font-size:14px;letter-spacing:.02em">Mobil (Test2)</div>
+
+
+  <!-- ÜST BAŞLIK (HEADER) -->
+  <header class="bg-[#043927] text-white rounded-b-[22px] shadow-md sticky top-0 z-30">
+    <div class="max-w-lg mx-auto px-4 py-3.5 flex items-center gap-3">
+      <!-- ÇATI Kurban Logo Badge (Inline SVG) -->
+      <div class="w-11 h-11 rounded-xl bg-white p-1 flex items-center justify-center shrink-0 shadow-sm">
+        <svg viewBox="0 0 100 100" class="w-full h-full" xmlns="http://www.w3.org/2000/svg" aria-label="ÇATI Kurban Logo">
+          <!-- Dış yeşil halka -->
+          <circle cx="50" cy="50" r="46" fill="none" stroke="#3c9d1d" stroke-width="4" />
+          <!-- Çatı üçgeni -->
+          <path d="M16 48 L50 18 L84 48 L75 48 L50 26 L25 48 Z" fill="#043927" />
+          <!-- Çatı penceresi -->
+          <rect x="44" y="34" width="5" height="5" fill="#4fa822" />
+          <rect x="51" y="34" width="5" height="5" fill="#4fa822" />
+      <div class="min-w-0 flex-1">
+        <h1 class="text-[19px] font-bold tracking-tight leading-tight truncate">ÇATI Kurban - Mobil Takip</h1>
+      </div>
+      <!-- Yardım / Kullanım Butonu -->
+      <button
+        id="openHelpModalBtn"
+        type="button"
+        class="shrink-0 bg-white/15 hover:bg-white/25 active:scale-95 text-white text-[12.5px] font-semibold px-2.5 py-1.5 rounded-xl border border-white/20 flex items-center gap-1 transition"
+        aria-label="Yardım ve Kullanım"
+      >
+        <span aria-hidden="true">ℹ️</span>
+        <span class="hidden sm:inline">Yardım</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- ANA İÇERİK -->
+  <main class="max-w-lg mx-auto px-4 pt-3 pb-6 space-y-3.5">
+
+    <!-- Kullanıcı / Durum Satırı -->
+    <div class="flex items-center justify-between px-1">
+      <p class="text-[13px] font-medium text-slate-500 tracking-wide uppercase">
+        DAĞITIM &bull; <span class="normal-case font-normal">admin</span>
+      </p>
+      <span id="activeCustomerBadge" class="hidden text-xs font-semibold bg-[#e8f3ee] text-[#0d5c46] border border-[#cce3d8] px-2.5 py-0.5 rounded-full truncate max-w-[55%]">
+        Seçili: -
+      </span>
+    </div>
+
+    <!-- 1. KART: QR OKUT -->
+    <section class="bg-[#e8f3ee] border border-[#cce3d8] rounded-2xl p-4 shadow-sm">
+      <div class="flex items-start gap-2.5">
+        <span class="text-xl leading-none mt-0.5" aria-hidden="true">📷</span>
+        <div class="flex-1">
+          <h2 class="text-[17px] font-bold text-[#043927]">QR Okut</h2>
+          <p class="text-[13.5px] text-[#284539] leading-relaxed mt-1">
+            Hisse etiketini telefon kamerası ile okutun. Kamera açılmazsa aşağıdaki alandan manuel arayabilirsiniz.
+          </p>
+        </div>
+      </div>
+
+      <!-- Otomatik harita açma ayarı -->
+      <label class="mt-3 flex items-center gap-2.5 bg-white/75 border border-[#cce3d8] rounded-xl px-3 py-2 cursor-pointer select-none">
+        <input id="autoOpenMapToggle" type="checkbox" checked class="w-4 h-4 accent-[#0d5c46] rounded" />
+        <span class="text-[13px] font-medium text-[#043927]">QR okununca doğrudan haritayı aç</span>
+      </label>
+
+      <button
+        id="openQrBtn"
+        type="button"
+        class="mt-3 w-full bg-[#0d5c46] hover:bg-[#094534] active:scale-[0.99] text-white font-semibold text-[15px] py-3 rounded-xl shadow-sm transition flex items-center justify-center gap-2"
+      >
+        <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M3 7V5a2 2 0 012-2h2M17 3h2a2 2 0 012 2v2M21 17v2a2 2 0 01-2 2h-2M7 21H5a2 2 0 01-2-2v-2M7 12h10" />
+        </svg>
+        Kamerayı Aç / QR Okut
+      </button>
+    </section>
+
+    <!-- 2. KART: MANUEL ARAMA (Kesim Sırası / Hisse No) -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <div class="px-4 py-3 border-b border-slate-100">
+        <h2 class="text-[15px] font-bold text-[#043927]">Kesim Sırası / Hisse No ile Aç</h2>
+      </div>
+      <form id="manualSearchForm" class="p-4 space-y-3.5">
+        <div>
+          <label for="inputKesimSirasi" class="block text-[13px] font-semibold text-slate-700 mb-1">
+            Kesim Sırası <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="inputKesimSirasi"
+            type="text"
+            inputmode="numeric"
+            placeholder="Örn. 12"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0d5c46]/30 focus:border-[#0d5c46] transition"
+          />
+        </div>
+        <div>
+          <label for="inputHisseNo" class="block text-[13px] font-semibold text-slate-700 mb-1">
+            Hisse No <span class="text-rose-500">*</span>
+          </label>
+          <input
+            id="inputHisseNo"
+            type="text"
+            inputmode="numeric"
+            placeholder="Örn. 2"
+            class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-[15px] text-slate-900 placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-[#0d5c46]/30 focus:border-[#0d5c46] transition"
+          />
+        </div>
+        <button
+          type="submit"
+          class="w-full bg-[#0d5c46] hover:bg-[#094534] active:scale-[0.99] text-white font-semibold text-[15px] py-3 rounded-xl shadow-sm transition"
+        >
+          Hisseyi Aç
+        </button>
+      </form>
+    </section>
+
+    <!-- 3. KART: EXCEL TABLOSU YÜKLE (Açılır/Kapanır) -->
+    <section class="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+      <button
+        id="toggleExcelCardBtn"
+        type="button"
+        class="w-full px-4 py-3.5 flex items-center justify-between text-left hover:bg-slate-50 transition"
+      >
+        <div class="flex items-center gap-2.5">
+          <span class="w-8 h-8 rounded-lg bg-[#e8f3ee] text-[#0d5c46] flex items-center justify-center font-bold text-sm">XLS</span>
+          <div>
+            <h2 class="text-[15px] font-bold text-[#043927]">Excel Tablosu Yükle</h2>
+            <p class="text-[12px] text-slate-500">.xlsx, .xls veya .csv dosyası</p>
+          </div>
+        </div>
+        <svg id="excelChevron" class="w-5 h-5 text-slate-400 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" />
+        </svg>
+      </button>
+
+      <div id="excelPanel" class="hidden px-4 pb-4 pt-1 border-t border-slate-100 space-y-3">
+        <p class="text-[12.5px] text-slate-600 leading-relaxed">
+          Beklenen sütunlar:
+          <span class="font-semibold text-[#043927]">Kesim Sırası, Hisse No, Müşteri, Telefon, Adres, QR</span>.
+          Yüklediğiniz liste telefon hafızasına (localStorage) kaydedilir.
+        </p>
+
+        <div class="flex flex-col sm:flex-row gap-2.5">
+          <label class="flex-1 cursor-pointer bg-[#e8f3ee] hover:bg-[#d8ebdf] border border-dashed border-[#0d5c46]/50 text-[#043927] font-semibold text-[13.5px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-2 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12" />
+            </svg>
+            Excel Seç ve Yükle
+            <input id="excelFileInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+
+          <button
+            id="downloadSampleBtn"
+            type="button"
+            class="bg-white hover:bg-slate-50 border border-slate-300 text-slate-700 font-semibold text-[13.5px] py-2.5 px-3 rounded-xl flex items-center justify-center gap-1.5 transition"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />
+            </svg>
+            Örnek Excel İndir
+          </button>
+        </div>
+        <p id="excelStatusText" class="text-[12px] text-slate-500"></p>
+      </div>
+    </section>
+
+    <!-- 4. KART: BÖLGE DAĞITIM LİSTEM -->
+    <button
+      id="openListModalBtn"
+      type="button"
+      class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] rounded-2xl border border-slate-200/80 shadow-sm px-4 py-4 flex items-center justify-between text-left transition"
+    >
+      <div>
+        <h2 class="text-[16px] font-bold text-[#043927]">Bölge Dağıtım Listem</h2>
+        <p class="text-[13px] text-slate-500 mt-0.5">Tüm bölgeler</p>
+      </div>
+      <span id="totalCountBadge" class="text-[22px] font-extrabold text-[#0d5c46]">0</span>
+    </button>
+
+    <!-- 5. KART: BEKLEYEN İŞLEMLER -->
+    <button
+      id="openPendingModalBtn"
+      type="button"
+      class="w-full bg-white hover:bg-slate-50 active:scale-[0.99] rounded-2xl border border-slate-200/80 shadow-sm px-4 py-4 flex items-center justify-between text-left transition"
+    >
+      <h2 class="text-[16px] font-bold text-[#043927]">Bekleyen İşlemler</h2>
+      <span id="pendingCountBadge" class="min-w-[30px] h-[30px] px-2 rounded-full bg-slate-100 text-slate-700 font-bold text-[13px] flex items-center justify-center">0</span>
+    </button>
+
+    <!-- 6. BUTON: ÇIKIŞ YAP / VERİLERİ TEMİZLE -->
+    <button
+      id="clearDataBtn"
+      type="button"
+      class="w-full bg-white hover:bg-rose-50 hover:border-rose-200 hover:text-rose-700 active:scale-[0.99] rounded-2xl border border-slate-200/80 shadow-sm py-3.5 text-[15px] font-semibold text-[#043927] transition"
+    >
+      Çıkış Yap / Verileri Temizle
+    </button>
+  </main>
+
+  <!-- SABİT ALT NAVİGASYON BARI -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 px-2 pb-2 pt-1 pointer-events-none">
+    <div class="max-w-lg mx-auto bg-white bottom-nav-pill rounded-full px-3 py-2 flex items-center justify-between pointer-events-auto">
+      <button
+        id="bottomWhatsappBtn"
+        type="button"
+        class="flex-1 py-2 rounded-full hover:bg-emerald-50 active:bg-emerald-100 text-slate-900 font-bold text-[15px] flex items-center justify-center gap-1.5 transition"
+      >
+        <span class="w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+        Whatsapp
+      </button>
+
+      <div class="w-px h-6 bg-slate-200"></div>
+
+      <button
+        id="bottomSmsBtn"
+        type="button"
+        class="flex-1 py-2 rounded-full hover:bg-sky-50 active:bg-sky-100 text-slate-900 font-bold text-[15px] flex items-center justify-center gap-1.5 transition"
+      >
+        SMS
+      </button>
+
+      <div class="w-px h-6 bg-slate-200"></div>
+
+      <button
+        id="bottomMapBtn"
+        type="button"
+        class="flex-1 py-2 rounded-full hover:bg-[#e8f3ee] active:bg-[#d4ebe0] text-slate-900 font-bold text-[15px] flex items-center justify-center gap-1.5 transition"
+      >
+        Harita
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== MODALLAR ==================== -->
+
+  <!-- MODAL 1: CANLI QR OKUYUCU -->
+  <div id="qrModal" class="hidden fixed inset-0 z-50 bg-black/75 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-2xl overflow-hidden shadow-2xl animate-slide-up">
+      <div class="bg-[#043927] text-white px-4 py-3 flex items-center justify-between">
+        <h3 class="font-bold text-[16px]">QR Kod Okuyucu</h3>
+        <button id="closeQrModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+      <div class="p-4 space-y-3">
+        <div id="qr-reader" class="w-full min-h-[250px] flex items-center justify-center text-slate-300 text-sm">
+          Kamera başlatılıyor...
+        </div>
+        <p id="qrErrorText" class="hidden text-[13px] text-rose-600 bg-rose-50 border border-rose-200 rounded-xl p-2.5 text-center"></p>
+        <p class="text-[12.5px] text-slate-500 text-center">
+          QR etiketi kameranın çerçevesine hizalayın. Okunduğunda kayıt otomatik açılacaktır.
+        </p>
+        <button
+          id="stopQrBtn"
+          type="button"
+          class="w-full bg-slate-100 hover:bg-slate-200 text-slate-800 font-semibold py-2.5 rounded-xl transition"
+        >
+          Kamerayı Kapat
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 2: LİSTE (Bölge Dağıtım / Bekleyen İşlemler) -->
+  <div id="listModal" class="hidden fixed inset-0 z-40 bg-black/60 modal-backdrop flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[88vh] flex flex-col shadow-2xl animate-slide-up">
+      <div class="bg-[#043927] text-white px-4 py-3.5 rounded-t-3xl sm:rounded-t-2xl flex items-center justify-between">
+        <div>
+          <h3 id="listModalTitle" class="font-bold text-[16px]">Bölge Dağıtım Listem</h3>
+          <p id="listModalSubtitle" class="text-[12px] text-emerald-100/80">Tüm kayıtlar</p>
+        </div>
+        <button id="closeListModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <!-- Arama Alanı -->
+      <div class="p-3 border-b border-slate-100 bg-slate-50/70">
+        <input
+          id="listSearchInput"
+          type="search"
+          placeholder="İsim, sıra, hisse no, telefon veya adres ara..."
+          class="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-white text-[14px] focus:outline-none focus:ring-2 focus:ring-[#0d5c46]/30 focus:border-[#0d5c46]"
+        />
+      </div>
+
+      <!-- Liste İçeriği -->
+      <div id="listContainer" class="p-3 space-y-2.5 overflow-y-auto flex-1"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 3: MÜŞTERİ / HİSSE DETAY -->
+  <div id="detailModal" class="hidden fixed inset-0 z-50 bg-black/60 modal-backdrop flex items-end sm:items-center justify-center sm:p-4">
+    <div class="bg-white w-full sm:max-w-lg rounded-t-3xl sm:rounded-2xl max-h-[90vh] overflow-y-auto shadow-2xl animate-slide-up">
+      <div class="bg-[#043927] text-white px-4 py-3.5 rounded-t-3xl sm:rounded-t-2xl flex items-center justify-between sticky top-0">
+        <h3 class="font-bold text-[16px]">Hisse & Teslimat Detayı</h3>
+        <button id="closeDetailModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition" aria-label="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div id="detailContent" class="p-4 space-y-4"></div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: VERİ TEMİZLEME ONAY (confirm() yerine) -->
+  <div id="confirmModal" class="hidden fixed inset-0 z-50 bg-black/60 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-sm rounded-2xl p-5 shadow-2xl animate-slide-up space-y-4">
+      <h3 class="text-[17px] font-bold text-[#043927]">Verileri Temizle</h3>
+      <p class="text-[14px] text-slate-600 leading-relaxed">
+        Telefonda kayıtlı tüm Excel listesi ve teslimat durumları silinecek. Emin misiniz?
+      </p>
+      <div class="flex gap-2.5">
+        <button id="cancelConfirmBtn" type="button" class="flex-1 py-2.5 rounded-xl border border-slate-200 font-semibold text-slate-700 hover:bg-slate-50 transition">
+          Vazgeç
+        </button>
+        <button id="okConfirmBtn" type="button" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-700 font-semibold text-white transition">
+          Evet, Temizle
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 5: İLK ÖNCE BURAYI OKU (KURULUM / KULLANIM POP-UP) -->
+  <div id="welcomeHelpModal" class="hidden fixed inset-0 z-[55] bg-black/70 modal-backdrop flex items-center justify-center p-4">
+    <div class="bg-white w-full max-w-md rounded-3xl overflow-hidden shadow-2xl animate-slide-up">
+      <div class="bg-[#043927] text-white px-5 py-4 flex items-center justify-between gap-2">
+        <h3 class="font-bold text-[16.5px] leading-snug">📖 İlk Önce Burayı Oku <span class="font-normal text-emerald-100/90 text-[14px] block sm:inline">(Kurulum / Kullanım)</span></h3>
+        <button id="closeHelpModalBtn" type="button" class="p-1.5 rounded-lg hover:bg-white/15 transition shrink-0" aria-label="Kapat">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+          </svg>
+        </button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="space-y-3 text-[14px] text-slate-700 leading-relaxed">
+          <div class="flex items-start gap-3 bg-[#e8f3ee] border border-[#cce3d8] rounded-2xl p-3">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-[#043927] text-white font-bold text-[13px] flex items-center justify-center mt-0.5">1</span>
+            <p>
+              Dosyayı <strong class="text-[#043927]">index.html</strong> olarak kaydedip
+              <strong class="text-[#043927]">profreehost.com</strong> panelindeki
+              <strong class="text-[#043927]">htdocs</strong> klasörüne yüklemeniz yeterlidir.
+            </p>
+          </div>
+
+          <div class="flex items-start gap-3 bg-[#e8f3ee] border border-[#cce3d8] rounded-2xl p-3">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-[#043927] text-white font-bold text-[13px] flex items-center justify-center mt-0.5">2</span>
+            <p>
+              <strong class="text-[#043927]">iOS (Safari)</strong> ve
+              <strong class="text-[#043927]">Android (Chrome)</strong> üzerinde kamera erişimi için sitenizi
+              <strong class="text-[#043927]">https://</strong> ile açmanız önerilir.
+            </p>
+          </div>
+
+          <div class="flex items-start gap-3 bg-[#e8f3ee] border border-[#cce3d8] rounded-2xl p-3">
+            <span class="shrink-0 w-7 h-7 rounded-full bg-[#043927] text-white font-bold text-[13px] flex items-center justify-center mt-0.5">3</span>
+            <p>
+              <strong class="text-[#043927]">Excel Tablosu Yükle</strong> bölümünden
+              <strong class="text-[#043927]">Örnek Excel İndir</strong> diyerek hazır şablonu indirebilir, kendi listenizi yükleyip QR okuduğunuzda doğrudan Google Haritalar'da açabilirsiniz.
+            </p>
+          </div>
+        </div>
+
+        <label class="flex items-center gap-2.5 px-1 cursor-pointer select-none">
+          <input id="dontShowHelpCheckbox" type="checkbox" class="w-4 h-4 accent-[#0d5c46] rounded" />
+          <span class="text-[13.5px] font-medium text-slate-600">Bir daha gösterme</span>
+        </label>
+
+        <button
+          id="confirmHelpModalBtn"
+          type="button"
+          class="w-full bg-[#0d5c46] hover:bg-[#094534] active:scale-[0.99] text-white font-bold text-[15px] py-3 rounded-xl shadow-sm transition"
+        >
+          Anladım, Başla
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ==================== SABİTLER & DURUM ====================
+    const STORAGE_KEY = 'cati_kurban_records_v1';
+    const ACTIVE_KEY = 'cati_kurban_active_id_v1';
+    const HIDE_HELP_KEY = 'cati_kurban_hide_help_v1';
+    // Uygulama ilk açıldığında localStorage boşsa yüklenecek örnek Eskişehir verileri
+    const DEFAULT_RECORDS = [
+      {
+        id: '1-1',
+        kesimSirasi: '1',
+        hisseNo: '1',
+        musteri: 'Ahmet Yılmaz',
+        telefon: '05321112233',
+        adres: 'Vişnelik Mah. Atatürk Bulvarı No:42 Odunpazarı Eskişehir',
+        qr: 'CK-1-1',
+        teslimEdildi: false
+      },
+      {
+        id: '1-2',
+        kesimSirasi: '1',
+        hisseNo: '2',
+        musteri: 'Mehmet Demir',
+        telefon: '05332223344',
+        adres: 'Batıkent Mah. Gerekli Sok. No:15 Tepebaşı Eskişehir',
+        qr: 'CK-1-2',
+        teslimEdildi: false
+      },
+      {
+        id: '2-1',
+        kesimSirasi: '2',
+        hisseNo: '1',
+        musteri: 'Ayşe Kaya',
+        telefon: '05423334455',
+        adres: 'Büyükdere Mah. Prof. Dr. Nabi Avcı Bulvarı No:28 Odunpazarı Eskişehir',
+        qr: 'CK-2-1',
+        teslimEdildi: true
+      },
+      {
+        id: '3-2',
+        kesimSirasi: '3',
+        hisseNo: '2',
+        musteri: 'Mustafa Çelik',
+        telefon: '05554445566',
+        adres: 'Hoşnudiye Mah. İsmet İnönü 1 Cad. No:11 Tepebaşı Eskişehir',
+        qr: 'CK-3-2',
+        teslimEdildi: false
+      }
+    ];
+
+    let records = [];
+    let activeRecordId = null;
+    let currentListMode = 'all'; // 'all' | 'pending'
+    let html5QrCode = null;
+    let isScanning = false;
+
+    // ==================== YARDIMCI FONKSİYONLAR ====================
+    function showToast(message, isError = false) {
+      const toast = document.getElementById('toast');
+      const inner = document.getElementById('toastInner');
+      inner.textContent = message;
+      inner.className = isError
+        ? 'bg-rose-700 text-white text-[13.5px] font-medium px-4 py-2.5 rounded-full shadow-lg text-center'
+        : 'bg-[#043927] text-white text-[13.5px] font-medium px-4 py-2.5 rounded-full shadow-lg text-center';
+      toast.classList.remove('opacity-0');
+      clearTimeout(window.__toastTimer);
+      window.__toastTimer = setTimeout(() => {
+        toast.classList.add('opacity-0');
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    // Türkiye telefon numarasını WhatsApp uluslararası formatına çevirir (905xxxxxxxxx)
+    function formatPhoneForWhatsApp(phone) {
+      let digits = String(phone || '').replace(/\D/g, '');
+      if (digits.startsWith('00')) digits = digits.slice(2);
+      if (digits.startsWith('0')) digits = '90' + digits.slice(1);
+      else if (digits.length === 10 && digits.startsWith('5')) digits = '90' + digits;
+      return digits;
+    }
+
+    function buildNotificationMessage(rec) {
+      return `Merhaba ${rec.musteri}, Çatı Kurban hisseniz (Sıra: ${rec.kesimSirasi}, Hisse: ${rec.hisseNo}) dağıtım için yola çıkmıştır.`;
+    }
+
+    function openGoogleMaps(address) {
+      const clean = String(address || '').trim();
+      if (!clean) {
+        showToast('Bu kayıtta adres bilgisi bulunamadı.', true);
+        return;
+      }
+      const url = `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(clean)}`;
+      window.open(url, '_blank', 'noopener,noreferrer');
+    }
+
+    function openWhatsApp(rec) {
+      const phone = formatPhoneForWhatsApp(rec.telefon);
+      if (!phone) {
+        showToast('Geçerli telefon numarası bulunamadı.', true);
+        return;
+      }
+      const msg = buildNotificationMessage(rec);
+      window.open(`https://wa.me/${phone}?text=${encodeURIComponent(msg)}`, '_blank', 'noopener,noreferrer');
+    }
+
+    function openSms(rec) {
+      const phone = String(rec.telefon || '').replace(/[^\d+]/g, '');
+      if (!phone) {
+        showToast('Geçerli telefon numarası bulunamadı.', true);
+        return;
+      }
+      const msg = buildNotificationMessage(rec);
+      // Hem iOS hem Android uyumlu SMS URI
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent);
+      const separator = isIOS ? '&' : '?';
+      window.location.href = `sms:${phone}${separator}body=${encodeURIComponent(msg)}`;
+    }
+
+    // ==================== VERİ YÖNETİMİ (localStorage) ====================
+    function loadData() {
+      try {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          records = Array.isArray(parsed) ? parsed : [];
+        } else {
+          records = [...DEFAULT_RECORDS];
+          saveData();
+        }
+        activeRecordId = localStorage.getItem(ACTIVE_KEY) || null;
+      } catch (e) {
+        console.error('Veri okuma hatası:', e);
+        records = [...DEFAULT_RECORDS];
+      }
+      updateDashboard();
+    }
+
+    function saveData() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(records));
+        if (activeRecordId) {
+          localStorage.setItem(ACTIVE_KEY, activeRecordId);
+        } else {
+          localStorage.removeItem(ACTIVE_KEY);
+        }
+      } catch (e) {
+        console.error('Veri kaydetme hatası:', e);
+        showToast('Cihaz hafızasına kaydedilemedi.', true);
+      }
+      updateDashboard();
+    }
+
+    function getActiveRecord() {
+      if (!activeRecordId) return null;
+      return records.find(r => r.id === activeRecordId) || null;
+    }
+
+    function setActiveRecord(rec) {
+      activeRecordId = rec ? rec.id : null;
+      saveData();
+    }
+
+    function updateDashboard() {
+      const total = records.length;
+      const pending = records.filter(r => !r.teslimEdildi).length;
+      document.getElementById('totalCountBadge').textContent = total;
+      document.getElementById('pendingCountBadge').textContent = pending;
+
+      const badge = document.getElementById('activeCustomerBadge');
+      const active = getActiveRecord();
+      if (active) {
+        badge.textContent = `Seçili: ${active.musteri} (${active.kesimSirasi}-${active.hisseNo})`;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    // ==================== EXCEL İÇE AKTARMA & ÖRNEK İNDİRME ====================
+    function normalizeKey(key) {
+      return String(key || '')
+        .trim()
+        .toLocaleLowerCase('tr-TR')
+        .replace(/\s+/g, ' ');
+    }
+
+    function getCell(rowMap, candidates) {
+      for (const c of candidates) {
+        const key = normalizeKey(c);
+        if (rowMap[key] !== undefined && rowMap[key] !== null) {
+          return String(rowMap[key]).trim();
+        }
+      }
+      return '';
+    }
+
+    function handleExcelUpload(event) {
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+
+      const statusEl = document.getElementById('excelStatusText');
+      statusEl.textContent = 'Dosya okunuyor...';
+
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        try {
+          const data = new Uint8Array(e.target.result);
+          const workbook = XLSX.read(data, { type: 'array' });
+          const firstSheetName = workbook.SheetNames[0];
+          const worksheet = workbook.Sheets[firstSheetName];
+          const rawRows = XLSX.utils.sheet_to_json(worksheet, { defval: '' });
+
+          if (!rawRows.length) {
+            statusEl.textContent = 'Excel dosyasında veri bulunamadı.';
+            showToast('Excel dosyası boş görünüyor.', true);
+            return;
+          }
+
+          const imported = rawRows
+            .map((row, index) => {
+              const rowMap = {};
+              Object.keys(row).forEach(k => {
+                rowMap[normalizeKey(k)] = row[k];
+              });
+
+              const kesimSirasi = getCell(rowMap, ['kesim sırası', 'kesim sirasi', 'sıra', 'sira']);
+              const hisseNo = getCell(rowMap, ['hisse no', 'hisse']);
+              const musteri = getCell(rowMap, ['müşteri', 'musteri', 'müşteri adı', 'ad soyad', 'isim']);
+              const telefon = getCell(rowMap, ['telefon', 'tel', 'gsm', 'numara']);
+              const adres = getCell(rowMap, ['adres', 'teslimat adresi', 'konum']);
+              const qr = getCell(rowMap, ['qr', 'qr kod', 'kod', 'barkod']) || `${kesimSirasi}-${hisseNo}`;
+
+              if (!kesimSirasi && !hisseNo && !musteri && !adres) return null;
+
+              return {
+                id: `${kesimSirasi || index + 1}-${hisseNo || 1}-${index}`,
+                kesimSirasi: kesimSirasi || String(index + 1),
+                hisseNo: hisseNo || '1',
+                musteri: musteri || 'İsimsiz Müşteri',
+                telefon,
+                adres,
+                qr,
+                teslimEdildi: false
+              };
+            })
+            .filter(Boolean);
+
+          if (!imported.length) {
+            statusEl.textContent = 'Geçerli satır bulunamadı. Sütun başlıklarını kontrol edin.';
+            showToast('Geçerli kayıt okunamadı.', true);
+            return;
+          }
+
+          records = imported;
+          activeRecordId = null;
+          saveData();
+          statusEl.textContent = `${imported.length} kayıt başarıyla yüklendi ve kaydedildi.`;
+          showToast(`${imported.length} kayıt Excel'den yüklendi.`);
+        } catch (err) {
+          console.error(err);
+          statusEl.textContent = 'Dosya okunurken hata oluştu.';
+          showToast('Excel dosyası okunamadı!', true);
+        } finally {
+          event.target.value = '';
+        }
+      };
+      reader.readAsArrayBuffer(file);
+    }
+
+    function downloadSampleExcel() {
+      const sampleRows = [
+        {
+          'Kesim Sırası': 1,
+          'Hisse No': 1,
+          'Müşteri': 'Ahmet Yılmaz',
+          'Telefon': '05321112233',
+          'Adres': 'Vişnelik Mah. Atatürk Bulvarı No:42 Odunpazarı Eskişehir',
+          'QR': 'CK-1-1'
+        },
+        {
+          'Kesim Sırası': 1,
+          'Hisse No': 2,
+          'Müşteri': 'Mehmet Demir',
+          'Telefon': '05332223344',
+          'Adres': 'Batıkent Mah. Gerekli Sok. No:15 Tepebaşı Eskişehir',
+          'QR': 'CK-1-2'
+        },
+        {
+          'Kesim Sırası': 2,
+          'Hisse No': 1,
+          'Müşteri': 'Ayşe Kaya',
+          'Telefon': '05423334455',
+          'Adres': 'Büyükdere Mah. Prof. Dr. Nabi Avcı Bulvarı No:28 Odunpazarı Eskişehir',
+          'QR': 'CK-2-1'
+        },
+        {
+          'Kesim Sırası': 3,
+          'Hisse No': 2,
+          'Müşteri': 'Mustafa Çelik',
+          'Telefon': '05554445566',
+          'Adres': 'Hoşnudiye Mah. İsmet İnönü 1 Cad. No:11 Tepebaşı Eskişehir',
+          'QR': 'CK-3-2'
+        }
+      ];
+
+      const ws = XLSX.utils.json_to_sheet(sampleRows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, 'DagitimListesi');
+      XLSX.writeFile(wb, 'cati-kurban-ornek-liste.xlsx');
+      showToast('Örnek Excel şablonu indirildi.');
+    }
+
+    // ==================== DETAY MODALI ====================
+    function openDetailModal(rec) {
+      if (!rec) return;
+      setActiveRecord(rec);
+
+      const content = document.getElementById('detailContent');
+      const statusBtnClass = rec.teslimEdildi
+        ? 'bg-amber-50 text-amber-800 border border-amber-200 hover:bg-amber-100'
+        : 'bg-emerald-600 text-white hover:bg-emerald-700';
+      const statusBtnText = rec.teslimEdildi ? 'Bekliyor Olarak İşaretle' : 'Teslim Edildi İşaretle';
+      const statusBadge = rec.teslimEdildi
+        ? '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-emerald-100 text-emerald-800">Teslim Edildi</span>'
+        : '<span class="px-2.5 py-1 rounded-full text-xs font-bold bg-amber-100 text-amber-800">Bekliyor</span>';
+
+      content.innerHTML = `
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-2">
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#043927] text-white">Sıra: ${escapeHtml(rec.kesimSirasi)}</span>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-[#e8f3ee] text-[#0d5c46] border border-[#cce3d8]">Hisse: ${escapeHtml(rec.hisseNo)}</span>
+          </div>
+          ${statusBadge}
+        </div>
+
+        <div class="bg-slate-50 rounded-2xl p-4 space-y-3 border border-slate-100">
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Müşteri Adı</p>
+            <p class="text-[18px] font-bold text-[#043927] mt-0.5">${escapeHtml(rec.musteri)}</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Telefon</p>
+            ${rec.telefon
+              ? `<a href="tel:${escapeHtml(rec.telefon)}" class="inline-flex items-center gap-1.5 text-[16px] font-semibold text-[#0d5c46] underline mt-0.5">📞 ${escapeHtml(rec.telefon)}</a>`
+              : `<p class="text-[14px] text-slate-400 mt-0.5">Belirtilmemiş</p>`}
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Adres</p>
+            <p class="text-[14.5px] text-slate-800 leading-relaxed mt-0.5">${escapeHtml(rec.adres || 'Adres belirtilmemiş')}</p>
+          </div>
+          <div>
+            <p class="text-[11px] font-semibold uppercase tracking-wider text-slate-400">QR Değeri</p>
+            <p class="text-[13px] font-mono bg-white border border-slate-200 rounded-lg px-2.5 py-1 inline-block mt-0.5 text-slate-700">${escapeHtml(rec.qr || '-')}</p>
+          </div>
+        </div>
+
+        <button id="detailOpenMapBtn" type="button" class="w-full bg-[#0d5c46] hover:bg-[#094534] text-white font-bold text-[15px] py-3.5 rounded-xl shadow-sm transition flex items-center justify-center gap-2">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+            <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+          </svg>
+          Haritada Aç
+        </button>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <button id="detailWhatsappBtn" type="button" class="bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-semibold py-2.5 rounded-xl text-[14px] transition">
+            WhatsApp
+          </button>
+          <button id="detailSmsBtn" type="button" class="bg-sky-50 hover:bg-sky-100 border border-sky-200 text-sky-800 font-semibold py-2.5 rounded-xl text-[14px] transition">
+            SMS Gönder
+          </button>
+        </div>
+
+        <button id="detailToggleStatusBtn" type="button" class="w-full font-semibold py-3 rounded-xl text-[14.5px] transition ${statusBtnClass}">
+          ${statusBtnText}
+        </button>
+      `;
+
+      document.getElementById('detailOpenMapBtn').onclick = () => openGoogleMaps(rec.adres);
+      document.getElementById('detailWhatsappBtn').onclick = () => openWhatsApp(rec);
+      document.getElementById('detailSmsBtn').onclick = () => openSms(rec);
+      document.getElementById('detailToggleStatusBtn').onclick = () => {
+        rec.teslimEdildi = !rec.teslimEdildi;
+        saveData();
+        openDetailModal(rec);
+        showToast(rec.teslimEdildi ? 'Teslim edildi olarak işaretlendi.' : 'Bekleyenlere alındı.');
+      };
+
+      document.getElementById('detailModal').classList.remove('hidden');
+    }
+
+    function closeDetailModal() {
+      document.getElementById('detailModal').classList.add('hidden');
+    }
+
+    // ==================== LİSTE MODALI ====================
+    function renderListModal() {
+      const container = document.getElementById('listContainer');
+      const query = document.getElementById('listSearchInput').value.trim().toLocaleLowerCase('tr-TR');
+
+      const filtered = records.filter(r => {
+        if (currentListMode === 'pending' && r.teslimEdildi) return false;
+        if (!query) return true;
+        const haystack = `${r.kesimSirasi} ${r.hisseNo} ${r.musteri} ${r.telefon} ${r.adres} ${r.qr}`.toLocaleLowerCase('tr-TR');
+        return haystack.includes(query);
+      });
+
+      if (!filtered.length) {
+        container.innerHTML = `<div class="text-center py-10 text-slate-400 text-sm">Kayıt bulunamadı.</div>`;
+        return;
+      }
+
+      container.innerHTML = filtered.map(rec => `
+        <div class="bg-white border ${rec.teslimEdildi ? 'border-emerald-200 bg-emerald-50/30' : 'border-slate-200'} rounded-2xl p-3.5 shadow-sm space-y-2.5">
+          <div class="flex items-start justify-between gap-2">
+            <div class="min-w-0">
+              <div class="flex items-center gap-1.5 flex-wrap">
+                <span class="text-[11px] font-bold bg-[#043927] text-white px-2 py-0.5 rounded-full">Sıra ${escapeHtml(rec.kesimSirasi)}</span>
+                <span class="text-[11px] font-bold bg-[#e8f3ee] text-[#0d5c46] px-2 py-0.5 rounded-full">Hisse ${escapeHtml(rec.hisseNo)}</span>
+                ${rec.teslimEdildi
+                  ? '<span class="text-[11px] font-bold bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-full">Teslim</span>'
+                  : '<span class="text-[11px] font-bold bg-amber-100 text-amber-800 px-2 py-0.5 rounded-full">Bekliyor</span>'}
+              </div>
+              <h4 class="font-bold text-[15px] text-[#043927] mt-1.5 truncate">${escapeHtml(rec.musteri)}</h4>
+              <p class="text-[12.5px] text-slate-600 line-clamp-2 mt-0.5">${escapeHtml(rec.adres)}</p>
+            </div>
+            <button data-action="detail" data-id="${escapeHtml(rec.id)}" class="shrink-0 text-[12px] font-bold text-[#0d5c46] bg-[#e8f3ee] hover:bg-[#d6ebdf] px-3 py-1.5 rounded-xl transition">
+              Detay
+            </button>
+          </div>
+          <div class="grid grid-cols-4 gap-1.5 pt-1 border-t border-slate-100">
+            <a href="tel:${escapeHtml(rec.telefon)}" class="text-center text-[12px] font-semibold py-1.5 rounded-lg bg-slate-100 text-slate-700 hover:bg-slate-200 transition">Ara</a>
+            <button data-action="wa" data-id="${escapeHtml(rec.id)}" class="text-[12px] font-semibold py-1.5 rounded-lg bg-emerald-50 text-emerald-800 hover:bg-emerald-100 transition">WP</button>
+            <button data-action="sms" data-id="${escapeHtml(rec.id)}" class="text-[12px] font-semibold py-1.5 rounded-lg bg-sky-50 text-sky-800 hover:bg-sky-100 transition">SMS</button>
+            <button data-action="map" data-id="${escapeHtml(rec.id)}" class="text-[12px] font-semibold py-1.5 rounded-lg bg-[#0d5c46] text-white hover:bg-[#094534] transition">Harita</button>
+          </div>
+        </div>
+      `).join('');
+
+      container.querySelectorAll('button[data-action]').forEach(btn => {
+        btn.addEventListener('click', () => {
+          const rec = records.find(r => r.id === btn.dataset.id);
+          if (!rec) return;
+          const act = btn.dataset.action;
+          if (act === 'detail') openDetailModal(rec);
+          if (act === 'wa') { setActiveRecord(rec); openWhatsApp(rec); }
+          if (act === 'sms') { setActiveRecord(rec); openSms(rec); }
+          if (act === 'map') { setActiveRecord(rec); openGoogleMaps(rec.adres); }
+        });
+      });
+    }
+
+    function openListModal(mode) {
+      currentListMode = mode;
+      document.getElementById('listModalTitle').textContent =
+        mode === 'pending' ? 'Bekleyen İşlemler' : 'Bölge Dağıtım Listem';
+      document.getElementById('listModalSubtitle').textContent =
+        mode === 'pending' ? 'Henüz teslim edilmemiş hisseler' : 'Tüm bölgeler';
+      document.getElementById('listSearchInput').value = '';
+      renderListModal();
+      document.getElementById('listModal').classList.remove('hidden');
+    }
+
+    function closeListModal() {
+      document.getElementById('listModal').classList.add('hidden');
+    }
+
+    // ==================== CANLI QR OKUYUCU ====================
+    function handleQrDecoded(decodedText) {
+      const raw = String(decodedText || '').trim();
+      const norm = raw.toLocaleLowerCase('tr-TR');
+
+      // 1) QR sütunu ile birebir eşleşme
+      let matched = records.find(r => String(r.qr || '').trim().toLocaleLowerCase('tr-TR') === norm);
+
+      // 2) "Sıra-Hisse" formatı ile eşleşme
+      if (!matched) {
+        matched = records.find(r => `${r.kesimSirasi}-${r.hisseNo}`.toLocaleLowerCase('tr-TR') === norm);
+      }
+
+      stopQrScanner();
+
+      if (matched) {
+        setActiveRecord(matched);
+        const autoOpenMap = document.getElementById('autoOpenMapToggle').checked;
+        if (autoOpenMap && matched.adres) {
+          showToast(`${matched.musteri} bulundu, harita açılıyor...`);
+          openDetailModal(matched);
+          setTimeout(() => openGoogleMaps(matched.adres), 250);
+        } else {
+          openDetailModal(matched);
+          showToast(`${matched.musteri} kaydı açıldı.`);
+        }
+      } else {
+        // Eğer QR metni doğrudan bir harita linki ise direkt aç
+        if (raw.startsWith('http://') || raw.startsWith('https://')) {
+          window.open(raw, '_blank', 'noopener,noreferrer');
+          showToast('QR bağlantısı açıldı.');
+        } else {
+          showToast(`Eşleşen kayıt bulunamadı: ${raw}`, true);
+        }
+      }
+    }
+
+    async function startQrScanner() {
+      const modal = document.getElementById('qrModal');
+      const errEl = document.getElementById('qrErrorText');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+      modal.classList.remove('hidden');
+
+      try {
+        if (!html5QrCode) {
+          html5QrCode = new Html5Qrcode('qr-reader');
+        }
+        isScanning = true;
+        await html5QrCode.start(
+          { facingMode: 'environment' },
+          { fps: 10, qrbox: { width: 220, height: 220 } },
+          (decodedText) => handleQrDecoded(decodedText),
+          () => {} // Tarama sırasında oluşan anlık boş kareleri yoksay
+        );
+      } catch (err) {
+        isScanning = false;
+        console.error('QR Kamera hatası:', err);
+        errEl.textContent = 'Kamera açılamadı. Tarayıcıdan kamera izni verdiğinizden ve HTTPS (veya localhost) üzerinde olduğunuzdan emin olun.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    async function stopQrScanner() {
+      document.getElementById('qrModal').classList.add('hidden');
+      if (html5QrCode && isScanning) {
+        try {
+          await html5QrCode.stop();
+          await html5QrCode.clear();
+        } catch (e) {
+          console.warn('Kamera durdurma uyarısı:', e);
+        }
+        isScanning = false;
+      }
+    }
+
+    // ==================== EVENT LISTENER BAĞLANTILARI ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+
+      // İlk açılışta "İlk Önce Burayı Oku" pop-up kontrolü
+      const helpModal = document.getElementById('welcomeHelpModal');
+      const dontShowCheckbox = document.getElementById('dontShowHelpCheckbox');
+
+      function openHelpModal() {
+        dontShowCheckbox.checked = localStorage.getItem(HIDE_HELP_KEY) === '1';
+        helpModal.classList.remove('hidden');
+      }
+
+      function closeHelpModal() {
+        if (dontShowCheckbox.checked) {
+          localStorage.setItem(HIDE_HELP_KEY, '1');
+        } else {
+          localStorage.removeItem(HIDE_HELP_KEY);
+        }
+        helpModal.classList.add('hidden');
+      }
+
+      document.getElementById('openHelpModalBtn').addEventListener('click', openHelpModal);
+      document.getElementById('closeHelpModalBtn').addEventListener('click', closeHelpModal);
+      document.getElementById('confirmHelpModalBtn').addEventListener('click', closeHelpModal);
+
+      if (localStorage.getItem(HIDE_HELP_KEY) !== '1') {
+        openHelpModal();
+      }
+
+      // QR Okuyucu
+      document.getElementById('openQrBtn').addEventListener('click', startQrScanner);
+      document.getElementById('closeQrModalBtn').addEventListener('click', stopQrScanner);
+      document.getElementById('stopQrBtn').addEventListener('click', stopQrScanner);
+
+      // Manuel Arama
+      document.getElementById('manualSearchForm').addEventListener('submit', (e) => {
+        e.preventDefault();
+        const sira = document.getElementById('inputKesimSirasi').value.trim();
+        const hisse = document.getElementById('inputHisseNo').value.trim();
+
+        if (!sira && !hisse) {
+          showToast('Lütfen Kesim Sırası veya Hisse No girin.', true);
+          return;
+        }
+
+        const matched = records.find(r => {
+          const sMatch = sira ? String(r.kesimSirasi).trim() === sira : true;
+          const hMatch = hisse ? String(r.hisseNo).trim() === hisse : true;
+          return sMatch && hMatch;
+        });
+
+        if (matched) {
+          openDetailModal(matched);
+        } else {
+          showToast('Bu sıra ve hisse numarasıyla eşleşen kayıt bulunamadı.', true);
+        }
+      });
+
+      // Excel Kart Aç/Kapat
+      document.getElementById('toggleExcelCardBtn').addEventListener('click', () => {
+        const panel = document.getElementById('excelPanel');
+        const chevron = document.getElementById('excelChevron');
+        panel.classList.toggle('hidden');
+        chevron.classList.toggle('rotate-180');
+      });
+      document.getElementById('excelFileInput').addEventListener('change', handleExcelUpload);
+      document.getElementById('downloadSampleBtn').addEventListener('click', downloadSampleExcel);
+
+      // Liste Modalları
+      document.getElementById('openListModalBtn').addEventListener('click', () => openListModal('all'));
+      document.getElementById('openPendingModalBtn').addEventListener('click', () => openListModal('pending'));
+      document.getElementById('closeListModalBtn').addEventListener('click', closeListModal);
+      document.getElementById('listSearchInput').addEventListener('input', renderListModal);
+
+      // Detay Modalı
+      document.getElementById('closeDetailModalBtn').addEventListener('click', closeDetailModal);
+
+      // Verileri Temizle / Çıkış Yap
+      document.getElementById('clearDataBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.remove('hidden');
+      });
+      document.getElementById('cancelConfirmBtn').addEventListener('click', () => {
+        document.getElementById('confirmModal').classList.add('hidden');
+      });
+      document.getElementById('okConfirmBtn').addEventListener('click', () => {
+        localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(ACTIVE_KEY);
+        records = [];
+        activeRecordId = null;
+        updateDashboard();
+        document.getElementById('confirmModal').classList.add('hidden');
+        document.getElementById('excelStatusText').textContent = '';
+        showToast('Tüm veriler temizlendi.');
+      });
+
+      // Sabit Alt Bar Butonları
+      document.getElementById('bottomWhatsappBtn').addEventListener('click', () => {
+        const active = getActiveRecord();
+        if (!active) return showToast('Lütfen önce QR okutun veya listeden bir müşteri seçin.', true);
+        openWhatsApp(active);
+      });
+      document.getElementById('bottomSmsBtn').addEventListener('click', () => {
+        const active = getActiveRecord();
+        if (!active) return showToast('Lütfen önce QR okutun veya listeden bir müşteri seçin.', true);
+        openSms(active);
+      });
+      document.getElementById('bottomMapBtn').addEventListener('click', () => {
+        const active = getActiveRecord();
+        if (!active) return showToast('Lütfen önce QR okutun veya listeden bir müşteri seçin.', true);
+        openGoogleMaps(active.adres);
+      });
+    });
+  </script>
+</body>
+</html>
