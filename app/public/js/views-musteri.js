@@ -131,6 +131,7 @@ async function musteriDetay(id, yenile) {
         <td class="mono">${e(h.tag_no)} / ${h.share_no}</td>
         <td class="sag">${Bicim.para(h.price)}</td>
         <td class="sag">${Bicim.para(h.paid_amount)}</td>
+        <td class="sag">${Bicim.para(Math.max(0, Number(h.price || 0) - Number(h.paid_amount || 0)))}</td>
         <td>${odemeRozet(h.payment_status)}</td>
         <td>${asamaEtiket(h.stage)}</td>
       </tr>`).join('');
@@ -159,7 +160,7 @@ async function musteriDetay(id, yenile) {
         <div class="kart-baslik">Hisse Geçmişi</div>
         <div class="tablo-sarmal">${hisseSatir
           ? `<table class="tablo"><thead><tr><th>Dönem</th><th>Hayvan</th>
-             <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th>Ödeme</th><th>Aşama</th>
+             <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th class="sag">Kalan</th><th>Ödeme</th><th>Aşama</th>
              </tr></thead><tbody>${hisseSatir}</tbody></table>`
           : '<div class="bos-durum">Hisse yok.</div>'}</div>
       </div>

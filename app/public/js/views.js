@@ -285,6 +285,7 @@ async function musteriDetay(id, yenile) {
         <td class="mono">${e(h.tag_no)} / ${h.share_no}</td>
         <td class="sag">${Bicim.para(h.price)}</td>
         <td class="sag">${Bicim.para(h.paid_amount)}</td>
+        <td class="sag">${Bicim.para(Math.max(0, Number(h.price || 0) - Number(h.paid_amount || 0)))}</td>
         <td>${odemeRozet(h.payment_status)}</td>
         <td>${asamaEtiket(h.stage)}</td>
       </tr>`).join('');
@@ -313,7 +314,7 @@ async function musteriDetay(id, yenile) {
         <div class="kart-baslik">Hisse Geçmişi</div>
         <div class="tablo-sarmal">${hisseSatir
           ? `<table class="tablo"><thead><tr><th>Dönem</th><th>Hayvan</th>
-             <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th>Ödeme</th><th>Aşama</th>
+             <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th class="sag">Kalan</th><th>Ödeme</th><th>Aşama</th>
              </tr></thead><tbody>${hisseSatir}</tbody></table>`
           : '<div class="bos-durum">Hisse yok.</div>'}</div>
       </div>
@@ -560,6 +561,7 @@ async function hayvanDetay(id, yenile) {
         <td>${e(h.bolge || '—')}</td>
         <td class="sag">${Bicim.para(h.price)}</td>
         <td class="sag">${Bicim.para(h.paid_amount)}</td>
+        <td class="sag">${h.customer_id ? Bicim.para(Math.max(0, Number(h.price || 0) - Number(h.paid_amount || 0))) : '—'}</td>
         <td>${h.customer_id ? odemeRozet(h.payment_status) : '—'}</td>
         <td class="sag">${h.customer_id ? '' : `<button class="dugme kucuk birincil" data-sat="${h.share_no}">Sat</button>`}</td>
       </tr>`).join('');
@@ -570,6 +572,7 @@ async function hayvanDetay(id, yenile) {
         <div class="alan"><label>Tür</label><div>${a.type === 'BBAS' ? 'Büyükbaş' : 'Küçükbaş'}</div></div>
         <div class="alan"><label>Hisse Sayısı</label><div>${a.share_count}</div></div>
         <div class="alan"><label>Hisse Fiyatı</label><div><strong>${Bicim.para(a.share_price)}</strong></div></div>
+        <div class="alan"><label>Hayvan Toplam Fiyatı</label><div><strong>${Bicim.para(a.sale_price)}</strong></div></div>
         <div class="alan"><label>Dolu / Boş</label><div>${a.satilan_hisse} / ${a.bos_hisse}</div></div>
         <div class="alan"><label>Durum</label><div>${e(a.status)}</div></div>
       </div>
@@ -577,7 +580,7 @@ async function hayvanDetay(id, yenile) {
         <div class="kart-baslik">Hisseler</div>
         <div class="tablo-sarmal"><table class="tablo">
           <thead><tr><th>No</th><th>Müşteri</th><th>Bölge</th>
-            <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th>Ödeme</th><th></th>
+            <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th class="sag">Kalan</th><th>Ödeme</th><th></th>
           </tr></thead><tbody>${hisseSatir}</tbody></table></div>
       </div>`;
 
@@ -601,6 +604,11 @@ async function hisseSatFormu(hayvan, hisseNo, tamam) {
 
   const arka = Modal.ac(`Hisse Sat — ${hayvan.tag_no} / ${hisseNo}. hisse`, `
     <form id="hs-form">
+      <div class="kpi-izgara" style="margin-bottom:16px">
+        <div class="kpi"><div class="etiket">Hayvan Toplam Fiyatı</div><div class="deger">${Bicim.para(hayvan.sale_price || 0)}</div></div>
+        <div class="kpi"><div class="etiket">Hisse Fiyatı</div><div class="deger">${Bicim.para(hayvan.share_price || 0)}</div></div>
+        <div class="kpi risk"><div class="etiket">Kalan Ödeme</div><div class="deger" id="hs-kalan">${Bicim.para(Number(hayvan.share_price || 0))}</div></div>
+      </div>
       <div class="form-izgara">
         <div class="alan tam"><label>Müşteri <span class="zorunlu">*</span></label>
           <select name="customer_id" required><option value="">— Seç —</option>${secenek}</select></div>
@@ -613,6 +621,15 @@ async function hisseSatFormu(hayvan, hisseNo, tamam) {
     </form>`,
     `<button type="button" class="dugme" data-kapat>Vazgeç</button>
      <button type="button" class="dugme birincil" id="hs-kaydet">Satışı Kaydet</button>`);
+
+  // Kalan ödeme canlı güncelle: fiyat - ödenen
+  const kalanGoster = () => {
+    const f = arka.querySelector('#hs-form');
+    const fiyat = Number(f.price.value || hayvan.share_price || 0);
+    const odenen = Number(f.paid_amount.value || 0);
+    arka.querySelector('#hs-kalan').textContent = Bicim.para(Math.max(0, fiyat - odenen));
+  };
+  arka.querySelector('#hs-form').addEventListener('input', kalanGoster);
 
   arka.querySelector('#hs-kaydet').addEventListener('click', async () => {
     const f = arka.querySelector('#hs-form');
