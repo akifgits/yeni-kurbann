@@ -717,7 +717,7 @@ final class Animals
         }
 
         $gecmis = Db::all(
-            'SELECT id, paid_at, amount, method FROM payments WHERE share_id = ? ORDER BY paid_at ASC, id ASC',
+            'SELECT id, paid_at, amount, method, description FROM payments WHERE share_id = ? ORDER BY paid_at ASC, id ASC',
             [$p['share_id']]
         );
 

@@ -12,8 +12,8 @@ declare(strict_types=1);
 final class Customers
 {
     /** Listede asla TC/telefon dışında hassas alan dönmez */
-    private const LISTE_ALAN = 'c.id, c.no, c.name, c.phone, c.address, c.region_id,
-                                c.notes, c.vekalet, c.tc_son2, c.tc_enc,
+    private const LISTE_ALAN = 'c.id, c.no, c.name, c.phone, c.phone2, c.address, c.region_id,
+                                c.ref_name, c.notes, c.vekalet, c.tc_son2, c.tc_enc,
                                 c.ticari_ileti_izni, c.ticari_ileti_izni_at,
                                 c.ticari_ileti_geri_at, c.iys_durum,
                                 c.is_archived, c.created_at, r.name AS bolge_adi';
@@ -30,7 +30,11 @@ final class Customers
         if ($ara !== null) {
             // i / İ / ı / I tek harfe indirgenir: "akif" -> "AKIF" ve "akıf" -> "AKIF" bulsun
             $kosul .= " AND (REPLACE(LOWER(c.name), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i')"
-                    . " OR REPLACE(LOWER(c.phone), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i'))";
+                    . " OR REPLACE(LOWER(c.phone), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i')"
+                    . " OR REPLACE(LOWER(c.phone2), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i')"
+                    . " OR REPLACE(LOWER(c.ref_name), 'ı', 'i') LIKE REPLACE(LOWER(?), 'ı', 'i'))";
+            $params[] = $ara;
+            $params[] = $ara;
             $params[] = $ara;
             $params[] = $ara;
         }
@@ -123,8 +127,10 @@ final class Customers
             ->zorunlu('name', 'Müşteri adı')
             ->metin('name', 'Müşteri adı', 2, 120)
             ->telefon('phone', 'Telefon')
+            ->telefon('phone2', 'İkinci telefon')
             ->zorunlu('region_id', 'Bölge')
             ->uuid('region_id', 'Bölge')
+            ->metin('ref_name', 'Referans', 0, 120)
             ->metin('address', 'Adres', 0, 2000)
             ->metin('notes', 'Not', 0, 2000)
             ->dogrula();
@@ -152,17 +158,19 @@ final class Customers
 
         $id = Db::uuid();
         Db::exec(
-            'INSERT INTO customers (id, name, phone, address, region_id, notes, vekalet,
+            'INSERT INTO customers (id, name, phone, phone2, address, region_id, ref_name, notes, vekalet,
                                     tc_enc, tc_hash, tc_son2,
                                     ticari_ileti_izni, ticari_ileti_izni_at, iletisim_kanallari,
                                     kvkk_aydinlatma_at, last_interaction_at)
-             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
+             VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
             [
                 $id,
                 trim((string)$v['name']),
                 $v['phone'] ?? null,
+                $v['phone2'] ?? null,
                 $v['address'] ?? null,
                 $bolgeId,
+                $v['ref_name'] ?? null,
                 $v['notes'] ?? null,
                 !empty($govde['vekalet']) ? 1 : 0,
                 $tcAlanlari['tc_enc'],
@@ -200,8 +208,10 @@ final class Customers
             ->zorunlu('name', 'Müşteri adı')
             ->metin('name', 'Müşteri adı', 2, 120)
             ->telefon('phone', 'Telefon')
+            ->telefon('phone2', 'İkinci telefon')
             ->zorunlu('region_id', 'Bölge')
             ->uuid('region_id', 'Bölge')
+            ->metin('ref_name', 'Referans', 0, 120)
             ->metin('address', 'Adres', 0, 2000)
             ->metin('notes', 'Not', 0, 2000)
             ->dogrula();
@@ -245,15 +255,17 @@ final class Customers
         }
 
         Db::exec(
-            "UPDATE customers SET name=?, phone=?, address=?, region_id=?, notes=?, vekalet=?,
+            "UPDATE customers SET name=?, phone=?, phone2=?, address=?, region_id=?, ref_name=?, notes=?, vekalet=?,
                     ticari_ileti_izni=?, ticari_ileti_izni_at=?, ticari_ileti_geri_at=?,
                     iletisim_kanallari=?, last_interaction_at=?{$tcSet}
              WHERE id = ?",
             array_merge([
                 trim((string)$v['name']),
                 $v['phone'] ?? null,
+                $v['phone2'] ?? null,
                 $v['address'] ?? null,
                 $bolgeId,
+                $v['ref_name'] ?? null,
                 $v['notes'] ?? null,
                 !empty($govde['vekalet']) ? 1 : 0,
                 $yeniIzin,
@@ -336,7 +348,7 @@ final class Customers
 
         Db::exec(
             'UPDATE customers SET tc_enc=NULL, tc_hash=NULL, tc_son2=NULL,
-                    phone=NULL, address=NULL, notes=NULL, anonymized_at=?
+                    phone=NULL, phone2=NULL, ref_name=NULL, address=NULL, notes=NULL, anonymized_at=?
              WHERE id = ?',
             [Fmt::now(), $id]
         );

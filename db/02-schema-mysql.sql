@@ -125,8 +125,10 @@ CREATE TABLE IF NOT EXISTS customers (
   no            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,  -- dahili sıra (müşteriye gösterilmez)
   name          VARCHAR(120) NOT NULL,
   phone         VARCHAR(24)  NULL,
+  phone2        VARCHAR(24)  NULL,      -- ikinci telefon
   address       TEXT         NULL,
   region_id     CHAR(36)     NOT NULL,
+  ref_name      VARCHAR(120) NULL,      -- referans: müşteriyi kim getirdi / kimi tanıyor
   notes         TEXT         NULL,
   vekalet       TINYINT(1)   NOT NULL DEFAULT 0,
 

@@ -148,8 +148,11 @@ async function musteriDetay(id, yenile) {
       <div class="form-izgara" style="margin-bottom:20px">
         <div class="alan"><label>Ad Soyad</label><div><strong>${e(m.name)}</strong></div></div>
         <div class="alan"><label>Telefon</label><div>${Bicim.telefon(m.phone)}</div></div>
+        <div class="alan"><label>İkinci Telefon</label><div>${Bicim.telefon(m.phone2)}</div></div>
         <div class="alan"><label>Bölge</label><div>${e(m.bolge_adi || '—')}</div></div>
+        <div class="alan"><label>Referans (Kimi Tanıyor)</label><div>${e(m.ref_name || '—')}</div></div>
         <div class="alan tam"><label>Adres</label><div>${e(m.address || '—')}</div></div>
+        <div class="alan tam"><label>Not</label><div>${e(m.notes || '—')}</div></div>
       </div>
       <div class="kpi-izgara" style="margin-bottom:20px">
         <div class="kpi"><div class="etiket">Toplam</div><div class="deger">${Bicim.para(m.toplam)}</div></div>
@@ -178,7 +181,7 @@ async function musteriDetay(id, yenile) {
 }
 
 async function musteriFormu(id, yenile) {
-  let m = { name: '', phone: '', address: '', region_id: '', notes: '', vekalet: false,
+  let m = { name: '', phone: '', phone2: '', address: '', region_id: '', ref_name: '', notes: '', vekalet: false,
             ticari_ileti_izni: false, tc_son2: null };
 
   if (id) {
@@ -202,8 +205,13 @@ async function musteriFormu(id, yenile) {
           <input name="name" value="${e(m.name)}" required></div>
         <div class="alan"><label>Telefon</label>
           <input name="phone" value="${e(m.phone || '')}" placeholder="0555 111 22 33"></div>
+        <div class="alan"><label>İkinci Telefon</label>
+          <input name="phone2" value="${e(m.phone2 || '')}" placeholder="0555 444 55 66"></div>
         <div class="alan"><label>Bölge <span class="zorunlu">*</span></label>
           <select name="region_id" required><option value="">— Seç —</option>${bolgeSecenek}</select></div>
+        <div class="alan"><label>Referans (Kimi Tanıyor)</label>
+          <input name="ref_name" value="${e(m.ref_name || '')}" maxlength="120" placeholder="Örn: Ahmet'in arkadaşı">
+          <span class="ipucu">Müşteriyi kimin getirdiğini / kimi tanıdığını yazın.</span></div>
         <div class="alan"><label>TC Kimlik No</label>
           <input name="tc" placeholder="${m.tc_son2 ? 'Değiştirmek için yazın' : 'Yalnız yönetici'}" maxlength="11">
           <span class="ipucu">${m.tc_son2 ? 'Kayıtlı: ' + Bicim.tcMaske(m.tc_son2) : 'Kayıtlı TC yok'}</span></div>
@@ -234,8 +242,10 @@ async function musteriFormu(id, yenile) {
     const govde = {
       name: f.name.value.trim(),
       phone: f.phone.value.trim(),
+      phone2: f.phone2.value.trim(),
       address: f.address.value.trim(),
       region_id: f.region_id.value,
+      ref_name: f.ref_name.value.trim(),
       notes: f.notes.value.trim(),
       vekalet: f.vekalet.checked,
       ticari_ileti_izni: f.ticari_ileti_izni.checked

@@ -95,7 +95,7 @@ async function makbuzGoster(paymentId, yenile) {
   }
 
   const gecmisSatir = (m.gecmis || []).map((g, i) =>
-    `<div class="makbuz-gecmis-satir"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
+    `<div class="makbuz-gecmis-satir"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
   ).join('');
 
   const arka = Modal.ac('Makbuz Önizleme', `
@@ -135,7 +135,7 @@ function makbuzYazdir(m, pencere) {
   const satir = (ad, deger, stil = '') =>
     `<div style="display:flex;justify-content:space-between;gap:16px;padding:3px 0"><span style="color:#555">${ad}</span><strong style="${stil}">${deger}</strong></div>`;
   const gecmis = (m.gecmis || []).map((g, i) =>
-    `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
+    `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
   ).join('');
   const html = '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Ödeme Makbuzu</title>'
     + '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}.kart{border:1px dashed #999;border-radius:14px;padding:18px;max-width:420px;margin:0 auto}h3{font-size:15px;margin:0 0 12px}</style></head><body>'
