@@ -61,7 +61,10 @@ Gorunum.muhasebe = async function (hedef) {
               <option value="gelir">Gelir</option>
               <option value="gider">Gider</option>
             </select>
-            <div class="sag"><button class="dugme birincil" id="mu-yeni">+ Manuel Hareket</button></div>
+            <div class="sag">
+              <button class="dugme" id="mu-gider">+ Gider Ekle</button>
+              <button class="dugme birincil" id="mu-yeni">+ Manuel Hareket</button>
+            </div>
           </div>
           <div class="tablo-sarmal">${hareketSatir
             ? `<table class="tablo"><thead><tr><th>Tarih</th><th>Tür</th><th>Kategori</th>
@@ -73,6 +76,7 @@ Gorunum.muhasebe = async function (hedef) {
       if (tur) hedef.querySelector('#mu-tur').value = tur;
       hedef.querySelector('#mu-tur').addEventListener('change', ev => { tur = ev.target.value; ciz(); });
       hedef.querySelector('#mu-yeni').addEventListener('click', () => muhasebeFormu(ciz));
+      hedef.querySelector('#mu-gider').addEventListener('click', () => muhasebeFormu(ciz, 'gider'));
 
       hedef.querySelectorAll('[data-sil]').forEach(b => {
         b.addEventListener('click', async () => {
@@ -93,19 +97,28 @@ Gorunum.muhasebe = async function (hedef) {
   await ciz();
 };
 
-function muhasebeFormu(yenile) {
-  const arka = Modal.ac('Manuel Muhasebe Hareketi', `
+function muhasebeFormu(yenile, onceTur) {
+  const giderMi = onceTur === 'gider';
+  const katOneri = [
+    'Kurban Öncesi ve Sonrası Masraflar (Yem, Saman, Zincir, Poşet vs)',
+    'Yem', 'Saman', 'Zincir', 'Poşet', 'Nakliye', 'Kira', 'Yakıt', 'Bağış'
+  ].map(k => `<option value="${e(k)}">`).join('');
+
+  const arka = Modal.ac(giderMi ? 'Gider Ekle' : 'Manuel Muhasebe Hareketi', `
     <form id="mu-form">
       <div class="form-izgara">
         <div class="alan"><label>Tür <span class="zorunlu">*</span></label>
-          <select name="type"><option value="gelir">Gelir</option><option value="gider">Gider</option></select></div>
+          <select name="type"><option value="gelir"${giderMi ? '' : ' selected'}>Gelir</option><option value="gider"${giderMi ? ' selected' : ''}>Gider</option></select></div>
         <div class="alan"><label>Kategori <span class="zorunlu">*</span></label>
-          <input name="category" required placeholder="Kira, Yakıt, Bağış…"></div>
+          <input name="category" required list="mu-kategori" placeholder="Kira, Yakıt, Bağış…"
+            value="${giderMi ? e('Kurban Öncesi ve Sonrası Masraflar (Yem, Saman, Zincir, Poşet vs)') : ''}">
+          <datalist id="mu-kategori">${katOneri}</datalist></div>
         <div class="alan"><label>Tutar <span class="zorunlu">*</span></label>
           <input name="amount" type="number" step="0.01" min="0.01" required></div>
         <div class="alan"><label>Tarih</label>
           <input name="entry_date" type="date" value="${Bicim.bugun()}"></div>
-        <div class="alan tam"><label>Açıklama</label><input name="description"></div>
+        <div class="alan tam"><label>Açıklama</label>
+          <input name="description" placeholder="${giderMi ? 'Örn: 3 çuval yem, 2 poşet…' : ''}"></div>
       </div>
     </form>`,
     `<button type="button" class="dugme" data-kapat>Vazgeç</button>
