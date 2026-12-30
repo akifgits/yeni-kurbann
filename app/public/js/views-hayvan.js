@@ -234,6 +234,12 @@ async function hayvanFormu(id, yenile) {
       m = r.animal || m;
     } catch (hata) { bildir(hata.message, 'hata'); return; }
   }
+  function turDetaySecenekleri(tip) {
+    return tip === 'KBAS' ? ['Erkek-Dişi'] : ['Dana-Düve-İnek'];
+  }
+  const tdSecenekler = turDetaySecenekleri(m.type);
+  const tdSecili = m.tur_detay || tdSecenekler[0];
+
   const arka = Modal.ac(id ? 'Hayvanı Düzenle' : 'Yeni Hayvan', `
     <form id="h-form">
       <div class="form-izgara">
@@ -243,7 +249,9 @@ async function hayvanFormu(id, yenile) {
             <option value="KBAS"${m.type === 'KBAS' ? ' selected' : ''}>Küçükbaş (K.BAŞ)</option>
           </select></div>
         <div class="alan"><label>Tür Detayı</label>
-          <input name="tur_detay" readonly value="${e(m.tur_detay || (m.type === 'KBAS' ? 'Erkek-Dişi' : 'Dana-Düve-İnek'))}">
+          <select name="tur_detay">
+            ${tdSecenekler.map(v => `<option value="${v}"${tdSecili === v ? ' selected' : ''}>${e(v)}</option>`).join('')}
+          </select>
         </div>
         <div class="alan"><label>Küpe / Hayvan No <span class="zorunlu">*</span></label>
           <input name="tag_no" required value="${e(m.tag_no || '')}"></div>
@@ -291,10 +299,13 @@ async function hayvanFormu(id, yenile) {
   });
 
   const typeSelect = arka.querySelector('select[name="type"]');
-  const turDetayInput = arka.querySelector('input[name="tur_detay"]');
-  typeSelect.addEventListener('change', () => {
-    turDetayInput.value = typeSelect.value === 'KBAS' ? 'Erkek-Dişi' : 'Dana-Düve-İnek';
-  });
+  const turDetaySelect = arka.querySelector('select[name="tur_detay"]');
+  function turDetayGuncelle() {
+    const secenekler = turDetaySecenekleri(typeSelect.value);
+    turDetaySelect.innerHTML = secenekler.map(v => `<option value="${v}">${e(v)}</option>`).join('');
+    turDetaySelect.value = secenekler[0];
+  }
+  typeSelect.addEventListener('change', turDetayGuncelle);
 
   arka.querySelector('#h-kaydet').addEventListener('click', async () => {
     const f = arka.querySelector('#h-form');
