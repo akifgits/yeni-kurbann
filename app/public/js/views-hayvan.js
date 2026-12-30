@@ -242,6 +242,9 @@ async function hayvanFormu(id, yenile) {
             <option value="BBAS"${m.type === 'BBAS' ? ' selected' : ''}>Büyükbaş (B.BAŞ)</option>
             <option value="KBAS"${m.type === 'KBAS' ? ' selected' : ''}>Küçükbaş (K.BAŞ)</option>
           </select></div>
+        <div class="alan"><label>Tür Detayı</label>
+          <input name="tur_detay" readonly value="${e(m.tur_detay || (m.type === 'KBAS' ? 'Erkek-Dişi' : 'Dana-Düve-İnek'))}">
+        </div>
         <div class="alan"><label>Küpe / Hayvan No <span class="zorunlu">*</span></label>
           <input name="tag_no" required value="${e(m.tag_no || '')}"></div>
         <div class="alan"><label>Irk</label><input name="breed" value="${e(m.breed || '')}"></div>
@@ -287,6 +290,12 @@ async function hayvanFormu(id, yenile) {
     oku.readAsDataURL(dosya);
   });
 
+  const typeSelect = arka.querySelector('select[name="type"]');
+  const turDetayInput = arka.querySelector('input[name="tur_detay"]');
+  typeSelect.addEventListener('change', () => {
+    turDetayInput.value = typeSelect.value === 'KBAS' ? 'Erkek-Dişi' : 'Dana-Düve-İnek';
+  });
+
   arka.querySelector('#h-kaydet').addEventListener('click', async () => {
     const f = arka.querySelector('#h-form');
     const govde = {
@@ -299,6 +308,7 @@ async function hayvanFormu(id, yenile) {
       sale_price: f.sale_price.value || 0,
       slaughterhouse: f.slaughterhouse.value.trim()
     };
+    govde.tur_detay = f.tur_detay.value.trim();
     if (f.age) govde.age = f.age.value.trim();
     govde.kesim_sirasi = f.kesim_sirasi && f.kesim_sirasi.value !== '' ? Number(f.kesim_sirasi.value) : null;
     if (resimBase64) govde.hayvan_resim = resimBase64;

@@ -198,6 +198,7 @@ CREATE TABLE IF NOT EXISTS animals (
   created_at     DATETIME     NOT NULL DEFAULT CURRENT_TIMESTAMP,
   kesim_sirasi   DECIMAL(10,2) NULL,
   hayvan_resim   LONGBLOB NULL,
+  tur_detay      VARCHAR(60)   NULL,
 
   UNIQUE KEY uq_animals_tag (period_id, tag_no),
   KEY idx_animals_period (period_id, status),

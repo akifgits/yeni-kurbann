@@ -123,10 +123,20 @@ final class Animals
                 }
                 return base64_decode($s, true) !== false;
             })
+            ->ozel('tur_detay', 'Tür Detayı', function ($v) {
+                if ($v === null || $v === '') {
+                    return true;
+                }
+                return mb_strlen(trim((string)$v), 'UTF-8') <= 60;
+            })
             ->dogrula();
 
         $tur = (string)$v['type'];
         $küpe = trim((string)$v['tag_no']);
+        $turDetay = isset($govde['tur_detay']) ? trim((string)$govde['tur_detay']) : null;
+        if ($turDetay === '') {
+            $turDetay = null;
+        }
         $resim = self::resimIkili($govde);
         $hisseSayisi = isset($v['share_count']) ? (int)$v['share_count'] : ($tur === 'KBAS' ? 1 : 7);
 
@@ -148,10 +158,10 @@ final class Animals
 
         $id = Db::uuid();
 
-        Db::tx(static function () use ($id, $govde, $v, $d, $tur, $küpe, $hisseSayisi, $resim): void {
+        Db::tx(static function () use ($id, $govde, $v, $d, $tur, $küpe, $turDetay, $hisseSayisi, $resim): void {
             $kolonlar = 'id, period_id, type, tag_no, breed, age, live_weight,
-                         buy_price, sale_price, share_count, slaughterhouse, hayvan_resim';
-            $degerler = '?,?,?,?,?,?,?,?,?,?,?,?';
+                         buy_price, sale_price, share_count, slaughterhouse, hayvan_resim, tur_detay';
+            $degerler = '?,?,?,?,?,?,?,?,?,?,?,?,?';
             $params = [
                 $id,
                 $d['id'],
@@ -165,6 +175,7 @@ final class Animals
                 $hisseSayisi,
                 $v['slaughterhouse'] ?? null,
                 $resim,
+                $turDetay,
             ];
             if (self::siraKolonuVar()) {
                 $max = (float)(Db::val('SELECT COALESCE(MAX(kesim_sirasi),0) FROM animals WHERE period_id = ?', [$d['id']]) ?? 0);
@@ -278,6 +289,12 @@ final class Animals
                 }
                 return base64_decode($s, true) !== false;
             })
+            ->ozel('tur_detay', 'Tür Detayı', function ($v) {
+                if ($v === null || $v === '') {
+                    return true;
+                }
+                return mb_strlen(trim((string)$v), 'UTF-8') <= 60;
+            })
             ->dogrula();
 
         $küpe = trim((string)$v['tag_no']);
@@ -309,9 +326,17 @@ final class Animals
             $resimParams[] = $resim;
         }
 
+        $turDetaySql = '';
+        $turDetayParams = [];
+        if (array_key_exists('tur_detay', $govde)) {
+            $turDetaySql = ', tur_detay = ?';
+            $td = trim((string)$govde['tur_detay']);
+            $turDetayParams[] = $td === '' ? null : $td;
+        }
+
         Db::exec(
             'UPDATE animals SET tag_no=?, breed=?, age=?, live_weight=?,
-                    buy_price=?, sale_price=?, slaughterhouse=?, status=?' . $siraSql . $resimSql . '
+                    buy_price=?, sale_price=?, slaughterhouse=?, status=?' . $siraSql . $resimSql . $turDetaySql . '
              WHERE id = ?',
             array_merge([
                 $küpe,
@@ -322,7 +347,7 @@ final class Animals
                 (float)($v['sale_price'] ?? $a['sale_price']),
                 $v['slaughterhouse'] ?? $a['slaughterhouse'],
                 $v['status'] ?? $a['status'],
-            ], $siraParams, $resimParams, [$id])
+            ], $siraParams, $resimParams, $turDetayParams, [$id])
         );
 
         Audit::yaz('hayvan_guncelle', 'animals', $id, ['tag_no' => $küpe], ['tag_no' => $a['tag_no']]);
