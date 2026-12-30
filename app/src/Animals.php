@@ -764,7 +764,9 @@ final class Animals
         $p = Db::one(
             'SELECT pm.id, pm.paid_at, pm.amount, pm.method, pm.description, pm.receipt_no, pm.share_id,
                     c.name AS musteri, c.region_id,
-                    a.tag_no, s.share_no, s.price, s.paid_amount,
+                    c.phone AS telefon, c.phone2, c.address AS adres, c.vekalet,
+                    a.tag_no, a.type, a.tur_detay, a.kesim_sirasi, a.breed, a.slaughterhouse,
+                    s.share_no, s.price, s.paid_amount,
                     u.full_name AS tahsildar
                FROM payments pm
                LEFT JOIN customers c ON c.id = pm.customer_id
@@ -810,6 +812,21 @@ final class Animals
                 'tag_no'   => $p['tag_no'],
                 'share_no' => (int)$p['share_no'],
                 'price'    => (float)$p['price'],
+            ],
+            'iletisim' => [
+                'telefon' => $p['telefon'] ?? null,
+                'phone2'  => $p['phone2'] ?? null,
+                'adres'   => $p['adres'] ?? null,
+                'vekalet' => (bool)($p['vekalet'] ?? false),
+            ],
+            'hayvan' => [
+                'tur'            => (($p['type'] ?? '') === 'BBAS') ? 'Büyük Baş' : 'Küçük Baş',
+                'bbas_turu'      => (($p['type'] ?? '') === 'BBAS') ? ($p['tur_detay'] ?? '') : '',
+                'kbas_turu'      => (($p['type'] ?? '') === 'KBAS') ? ($p['tur_detay'] ?? '') : '',
+                'irk'            => $p['breed'] ?? null,
+                'kesim_sirasi'   => $p['kesim_sirasi'] ?? null,
+                'kesimhane'      => $p['slaughterhouse'] ?? null,
+                'share_no'       => (int)($p['share_no'] ?? 0),
             ],
             'toplam_odenen_after' => $kumulatif,
             'kalan_after'         => round((float)$p['price'] - $kumulatif, 2),

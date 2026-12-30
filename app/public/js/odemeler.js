@@ -98,14 +98,24 @@ async function makbuzGoster(paymentId, yenile) {
     `<div class="makbuz-gecmis-satir"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
   ).join('');
 
+  const il = m.iletisim || {};
+  const hv = m.hayvan || {};
   const arka = Modal.ac('Makbuz Önizleme', `
     <div class="makbuz-kart">
       <h3>ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</h3>
       <dl>
         <dt>Müşteri:</dt><dd>${e(m.musteri || '—')}</dd>
+        <dt>Tel1:</dt><dd>${e(Bicim.telefon(il.telefon))}</dd>
+        <dt>Tel2:</dt><dd>${e(Bicim.telefon(il.phone2))}</dd>
+        <dt>Adres:</dt><dd>${e(il.adres || '—')}</dd>
+        <dt>Vekalet:</dt><dd>${e(il.vekalet ? 'Evet' : 'Hayır')}</dd>
         <dt>Tarih:</dt><dd>${Bicim.tarih(m.odeme.paid_at)}</dd>
         <dt>Bu ödeme:</dt><dd style="color:var(--yesil);font-weight:700">${Bicim.para2(m.odeme.amount)}</dd>
         <dt>Hisse:</dt><dd class="mono">#${m.hisse.share_no} (${e(m.hisse.tag_no)})</dd>
+        <dt>Hisse No:</dt><dd class="mono">#${e(hv.share_no)}</dd>
+        <dt>BBaş Türü:</dt><dd>${e(hv.bbas_turu || '—')}</dd>
+        <dt>Kbaş Türü:</dt><dd>${e(hv.kbas_turu || '—')}</dd>
+        <dt>Kesim Sıra:</dt><dd>${e(hv.kesim_sirasi ?? '—')}</dd>
         <dt>Hisse toplamı:</dt><dd>${Bicim.para2(m.hisse.price)}</dd>
         <dt>Toplam ödenen:</dt><dd>${Bicim.para2(m.toplam_odenen_after)}</dd>
         <dt>Kalan:</dt><dd style="color:var(--kirmizi);font-weight:700">${Bicim.para2(m.kalan_after)}</dd>
@@ -134,6 +144,8 @@ function makbuzYazdir(m, pencere) {
   }
   const satir = (ad, deger, stil = '') =>
     `<div style="display:flex;justify-content:space-between;gap:16px;padding:3px 0"><span style="color:#555">${ad}</span><strong style="${stil}">${deger}</strong></div>`;
+  const il = m.iletisim || {};
+  const hv = m.hayvan || {};
   const gecmis = (m.gecmis || []).map((g, i) =>
     `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
   ).join('');
@@ -141,9 +153,17 @@ function makbuzYazdir(m, pencere) {
     + '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}.kart{border:1px dashed #999;border-radius:14px;padding:18px;max-width:420px;margin:0 auto}h3{font-size:15px;margin:0 0 12px}</style></head><body>'
     + '<div class="kart"><h3>ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</h3>'
     + satir('Müşteri:', e(m.musteri || '—'))
+    + satir('Tel1:', e(Bicim.telefon(il.telefon)))
+    + satir('Tel2:', e(Bicim.telefon(il.phone2)))
+    + satir('Adres:', e(il.adres || '—'))
+    + satir('Vekalet:', e(il.vekalet ? 'Evet' : 'Hayır'))
     + satir('Tarih:', Bicim.tarih(m.odeme.paid_at))
     + satir('Bu ödeme:', Bicim.para2(m.odeme.amount), 'color:#0f6b57')
     + satir('Hisse:', '#' + m.hisse.share_no + ' (' + e(m.hisse.tag_no) + ')')
+    + satir('Hisse No:', '#' + e(hv.share_no))
+    + satir('BBaş Türü:', e(hv.bbas_turu || '—'))
+    + satir('Kbaş Türü:', e(hv.kbas_turu || '—'))
+    + satir('Kesim Sıra:', e(hv.kesim_sirasi ?? '—'))
     + satir('Hisse toplamı:', Bicim.para2(m.hisse.price))
     + satir('Toplam ödenen:', Bicim.para2(m.toplam_odenen_after))
     + satir('Kalan:', Bicim.para2(m.kalan_after), 'color:#b42318')
