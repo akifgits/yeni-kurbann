@@ -128,7 +128,8 @@ Gorunum.raporlar = async function (hedef) {
               ${satir('Tel1', Bicim.telefon(p.telefon))}
               ${satir('Referans', '—')}
               ${satir('Küpe No', p.tag_no)}
-              ${satir('Büyük Baş/Küçük Baş', p.type)}
+              ${satir('Büyük Baş', p.tur_ana)}
+              ${satir('Küçük Baş', p.tur_detay)}
               ${satir('Kesim Sıra', p.kesim_sirasi)}
               ${satir('Hisse', p.share_no)}
              </table>

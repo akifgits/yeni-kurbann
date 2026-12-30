@@ -417,7 +417,9 @@ final class Reports
         $price  = (float)($p['price'] ?? 0);
         $paid   = (float)($p['paid_amount'] ?? 0);
         $kalan  = round(max(0.0, $price - $paid), 2);
-        $type   = (($p['type'] ?? '') === 'BBAS') ? 'Büyükbaş' : 'Küçükbaş';
+        $turRaw   = ($p['type'] ?? '');
+        $tur_ana  = ($turRaw === 'BBAS') ? 'Büyük Baş' : 'Küçük Baş';
+        $tur_detay = ($turRaw === 'BBAS') ? 'Dana-Düve-İnek' : 'Erkek-Dişi';
 
         $gecmis = [];
         if ($p['share_id'] !== null) {
@@ -451,7 +453,8 @@ final class Reports
                 'adres'          => $p['adres'] ?? null,
                 'bolge'          => $p['bolge'] ?? null,
                 'tag_no'         => $p['tag_no'] ?? null,
-                'type'           => $type,
+                'tur_ana'        => $tur_ana,
+                'tur_detay'      => $tur_detay,
                 'slaughterhouse' => $p['slaughterhouse'] ?? null,
                 'kesim_sirasi'   => $p['kesim_sirasi'] ?? null,
                 'share_no'       => $p['share_no'] !== null ? (int)$p['share_no'] : null,
