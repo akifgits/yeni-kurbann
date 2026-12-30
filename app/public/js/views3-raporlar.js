@@ -126,12 +126,14 @@ Gorunum.raporlar = async function (hedef) {
               ${satir('Tarih', Bicim.tarih(p.paid_at))}
               ${satir('Makbuz No', p.receipt_no)}
               ${satir('Tel1', Bicim.telefon(p.telefon))}
+              ${satir('Tel2', Bicim.telefon(p.phone2))}
               ${satir('Referans', '—')}
               ${satir('Küpe No', p.tag_no)}
               ${satir('Büyük Baş', p.tur_ana)}
-              ${satir('Küçük Baş', p.tur_detay)}
+              ${satir('Kbaş Türü', p.tur_detay)}
               ${satir('Kesim Sıra', p.kesim_sirasi)}
-              ${satir('Hisse', p.share_no)}
+              ${satir('Hisse No', p.share_no)}
+              ${satir('Vekalet', p.vekalet ? 'Evet' : 'Hayır')}
              </table>
              <div class="makbuz-gecmis">
                <strong>Ödeme Geçmişi</strong>

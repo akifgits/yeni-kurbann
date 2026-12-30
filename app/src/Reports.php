@@ -391,7 +391,7 @@ final class Reports
         $p = Db::one(
             "SELECT pm.id, pm.share_id, pm.paid_at, pm.amount, pm.method, pm.description, pm.receipt_no,
                     pm.payment_status, pm.stage,
-                    c.name AS musteri, c.phone AS telefon, c.address AS adres, c.region_id,
+                    c.name AS musteri, c.phone AS telefon, c.phone2 AS phone2, c.vekalet AS vekalet, c.address AS adres, c.region_id,
                     r.name AS bolge,
                     a.tag_no, a.type, a.slaughterhouse, a.kesim_sirasi, a.share_count,
                     s.share_no, s.price, s.paid_amount,
@@ -450,6 +450,8 @@ final class Reports
                 'receipt_no'     => $p['receipt_no'] ?? null,
                 'musteri'        => (string)($p['musteri'] ?? '—'),
                 'telefon'        => $p['telefon'] ?? null,
+                'phone2'         => $p['phone2'] ?? null,
+                'vekalet'        => (bool)($p['vekalet'] ?? 0),
                 'adres'          => $p['adres'] ?? null,
                 'bolge'          => $p['bolge'] ?? null,
                 'tag_no'         => $p['tag_no'] ?? null,
