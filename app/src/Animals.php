@@ -20,6 +20,19 @@ final class Animals
         return self::$siraVar;
     }
 
+    private static function resimIkili(array $govde): ?string
+    {
+        if (!isset($govde['hayvan_resim']) || $govde['hayvan_resim'] === null || $govde['hayvan_resim'] === '') {
+            return null;
+        }
+        $s = (string)$govde['hayvan_resim'];
+        if (preg_match('/^data:image\/[^;]+;base64,/', $s) === 1) {
+            $s = preg_replace('/^data:image\/[^;]+;base64,/', '', $s);
+        }
+        $ikili = base64_decode($s, true);
+        return $ikili === false ? null : $ikili;
+    }
+
     public static function liste(array $q): array
     {
         $d = Periods::aktifZorunlu();
@@ -100,10 +113,21 @@ final class Animals
             ->sayi('sale_price', 'Satış fiyatı', 0)
             ->sayi('share_count', 'Hisse sayısı', 1, 28)
             ->sayi('live_weight', 'Canlı kilo', 0)
+            ->ozel('hayvan_resim', 'Hayvan resmi', function ($v) {
+                if ($v === null || $v === '') {
+                    return true;
+                }
+                $s = (string)$v;
+                if (preg_match('/^data:image\/[^;]+;base64,/', $s) === 1) {
+                    $s = preg_replace('/^data:image\/[^;]+;base64,/', '', $s);
+                }
+                return base64_decode($s, true) !== false;
+            })
             ->dogrula();
 
         $tur = (string)$v['type'];
         $küpe = trim((string)$v['tag_no']);
+        $resim = self::resimIkili($govde);
         $hisseSayisi = isset($v['share_count']) ? (int)$v['share_count'] : ($tur === 'KBAS' ? 1 : 7);
 
         // Küçükbaşta hisse bölünmesi yok
@@ -124,10 +148,10 @@ final class Animals
 
         $id = Db::uuid();
 
-        Db::tx(static function () use ($id, $govde, $v, $d, $tur, $küpe, $hisseSayisi): void {
+        Db::tx(static function () use ($id, $govde, $v, $d, $tur, $küpe, $hisseSayisi, $resim): void {
             $kolonlar = 'id, period_id, type, tag_no, breed, age, live_weight,
-                         buy_price, sale_price, share_count, slaughterhouse';
-            $degerler = '?,?,?,?,?,?,?,?,?,?,?';
+                         buy_price, sale_price, share_count, slaughterhouse, hayvan_resim';
+            $degerler = '?,?,?,?,?,?,?,?,?,?,?,?';
             $params = [
                 $id,
                 $d['id'],
@@ -140,6 +164,7 @@ final class Animals
                 (float)($v['sale_price'] ?? 0),
                 $hisseSayisi,
                 $v['slaughterhouse'] ?? null,
+                $resim,
             ];
             if (self::siraKolonuVar()) {
                 $max = (float)(Db::val('SELECT COALESCE(MAX(kesim_sirasi),0) FROM animals WHERE period_id = ?', [$d['id']]) ?? 0);
@@ -243,9 +268,20 @@ final class Animals
             ->metin('tag_no', 'Küpe / Hayvan No', 1, 40)
             ->sayi('buy_price', 'Alış fiyatı', 0)
             ->sayi('sale_price', 'Satış fiyatı', 0)
+            ->ozel('hayvan_resim', 'Hayvan resmi', function ($v) {
+                if ($v === null || $v === '') {
+                    return true;
+                }
+                $s = (string)$v;
+                if (preg_match('/^data:image\/[^;]+;base64,/', $s) === 1) {
+                    $s = preg_replace('/^data:image\/[^;]+;base64,/', '', $s);
+                }
+                return base64_decode($s, true) !== false;
+            })
             ->dogrula();
 
         $küpe = trim((string)$v['tag_no']);
+        $resim = self::resimIkili($govde);
         $cakisan = Db::val(
             'SELECT id FROM animals WHERE period_id = ? AND tag_no = ? AND id <> ?',
             [$a['period_id'], $küpe, $id]
@@ -266,9 +302,16 @@ final class Animals
             $siraParams[] = (float)$govde['kesim_sirasi'];
         }
 
+        $resimSql = '';
+        $resimParams = [];
+        if ($resim !== null) {
+            $resimSql = ', hayvan_resim = ?';
+            $resimParams[] = $resim;
+        }
+
         Db::exec(
             'UPDATE animals SET tag_no=?, breed=?, age=?, live_weight=?,
-                    buy_price=?, sale_price=?, slaughterhouse=?, status=?' . $siraSql . '
+                    buy_price=?, sale_price=?, slaughterhouse=?, status=?' . $siraSql . $resimSql . '
              WHERE id = ?',
             array_merge([
                 $küpe,
@@ -279,7 +322,7 @@ final class Animals
                 (float)($v['sale_price'] ?? $a['sale_price']),
                 $v['slaughterhouse'] ?? $a['slaughterhouse'],
                 $v['status'] ?? $a['status'],
-            ], $siraParams, [$id])
+            ], $siraParams, $resimParams, [$id])
         );
 
         Audit::yaz('hayvan_guncelle', 'animals', $id, ['tag_no' => $küpe], ['tag_no' => $a['tag_no']]);

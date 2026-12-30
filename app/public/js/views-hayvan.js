@@ -250,6 +250,11 @@ async function hayvanFormu(id, yenile) {
         <div class="alan"><label>Kesimhane</label><input name="slaughterhouse" value="${e(m.slaughterhouse || '')}"></div>
         <div class="alan"><label>Kesim Sırası</label>
           <input name="kesim_sirasi" type="number" step="any" min="0" placeholder="Örn. 12" value="${e(m.kesim_sirasi ?? '')}"></div>
+        <div class="alan"><label>Hayvan Resmi</label>
+          <input type="file" name="resim" id="h-resim" accept="image/*">
+          <img id="h-resim-onizle" src="" style="display:none;margin-top:6px;max-width:220px;max-height:220px;border:1px solid var(--kenar);border-radius:6px">
+          <span class="ipucu">JPEG/PNG, opsiyonel.</span>
+        </div>
         <div class="alan"><label>Alış Fiyatı</label>
           <input name="buy_price" type="number" step="0.01" value="${e(m.buy_price ?? 0)}"></div>
         <div class="alan"><label>Toplam Satış Fiyatı</label>
@@ -266,6 +271,22 @@ async function hayvanFormu(id, yenile) {
     `<button type="button" class="dugme" data-kapat>Vazgeç</button>
      <button type="button" class="dugme birincil" id="h-kaydet">Kaydet</button>`);
 
+  const resimInput = arka.querySelector('#h-resim');
+  const resimOnizle = arka.querySelector('#h-resim-onizle');
+  let resimBase64 = null;
+  resimInput.addEventListener('change', ev => {
+    const dosya = ev.target.files && ev.target.files[0];
+    if (!dosya) { resimOnizle.style.display = 'none'; resimOnizle.src = ''; resimBase64 = null; return; }
+    const oku = new FileReader();
+    oku.onload = () => {
+      const veri = oku.result;
+      resimOnizle.src = veri;
+      resimOnizle.style.display = '';
+      resimBase64 = String(veri).split(',')[1];
+    };
+    oku.readAsDataURL(dosya);
+  });
+
   arka.querySelector('#h-kaydet').addEventListener('click', async () => {
     const f = arka.querySelector('#h-form');
     const govde = {
@@ -280,6 +301,7 @@ async function hayvanFormu(id, yenile) {
     };
     if (f.age) govde.age = f.age.value.trim();
     govde.kesim_sirasi = f.kesim_sirasi && f.kesim_sirasi.value !== '' ? Number(f.kesim_sirasi.value) : null;
+    if (resimBase64) govde.hayvan_resim = resimBase64;
     if (f.status && f.status.value) govde.status = f.status.value;
     try {
       if (id) await Api.put('/hayvanlar/' + id, govde);
