@@ -13,6 +13,7 @@ Gorunum.raporlar = async function (hedef) {
           <button data-sekme="islemler" class="${sekme === 'islemler' ? 'aktif' : ''}">İşlemler</button>
           <button data-sekme="odemeler" class="${sekme === 'odemeler' ? 'aktif' : ''}">Ödeme Hareketleri</button>
           <button data-sekme="bolgeler" class="${sekme === 'bolgeler' ? 'aktif' : ''}">Bölge Özeti</button>
+          <button data-sekme="eksikler" class="${sekme === 'eksikler' ? 'aktif' : ''}">Bilgisi Eksikler</button>
         </div>
         <div id="r-icerik">${yukleniyorKutu()}</div>
       </div>`);
@@ -105,6 +106,25 @@ Gorunum.raporlar = async function (hedef) {
                <td class="sag ${Number(i.kalan) > 0 ? 'uyari-metin' : ''}">${Bicim.para(i.kalan)}</td>
              </tr>`).join('')}</tbody></table></div>`
           : '<div class="bos-durum">Bölge yok.</div>';
+      }
+
+      if (sekme === 'eksikler') {
+        const s = await Api.get('/rapor/bilgi-eksikler', { boy: 200 });
+        const items = s.items || [];
+        kutu.innerHTML = items.length
+          ? `<div class="tablo-sarmal"><table class="tablo"><thead><tr>
+              <th>Müşteri</th><th>Bölge</th><th>Telefon</th><th>Vekalet</th>
+              <th>Adres</th><th>Eksik Bilgiler</th>
+             </tr></thead><tbody>
+             ${items.map(i => `<tr>
+               <td><strong>${e(i.name || '—')}</strong></td>
+               <td>${e(i.bolge || '—')}</td>
+               <td class="${Number(i.telefon_yok) === 1 ? 'uyari-metin' : ''}">${Number(i.telefon_yok) === 1 ? '—' : e(Bicim.telefon(i.phone))}</td>
+               <td class="${Number(i.vekalet_yok) === 1 ? 'uyari-metin' : ''}">${Number(i.vekalet) === 1 ? 'Var' : 'Yok'}</td>
+               <td class="${Number(i.adres_yok) === 1 ? 'uyari-metin' : ''}">${Number(i.adres_yok) === 1 ? '—' : e(i.address)}</td>
+               <td><span class="rozet kirmizi">${e(i.eksikler || '—')}</span></td>
+             </tr>`).join('')}</tbody></table></div>`
+          : '<div class="bos-durum">Veri bulunamamıştır.</div>';
       }
     } catch (hata) {
       kutu.innerHTML = `<div class="bos-durum uyari-metin">${e(hata.message)}</div>`;

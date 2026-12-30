@@ -184,6 +184,59 @@ final class Reports
         return Repo::sayfali($sayim, $liste, $params, $q);
     }
 
+    /** Bilgisi eksik müşteriler: ücret, vekalet, telefon, adres */
+    public static function bilgiEksikler(array $q): array
+    {
+        [$ek, $p] = Auth::scope('c.region_id');
+
+        $kosullar = [
+            'ucret'   => 'NOT EXISTS (SELECT 1 FROM payments pm WHERE pm.customer_id = c.id)',
+            'vekalet' => 'c.vekalet = 0',
+            'telefon' => "(c.phone IS NULL OR TRIM(c.phone) = '')",
+            'adres'   => "(c.address IS NULL OR TRIM(c.address) = '')",
+        ];
+
+        $kosul = ' WHERE c.is_archived = 0 AND (' . implode(' OR ', $kosullar) . ')' . $ek;
+
+        $eksik = isset($q['eksik']) ? trim((string)$q['eksik']) : '';
+        if ($eksik !== '' && isset($kosullar[$eksik])) {
+            $kosul .= ' AND ' . $kosullar[$eksik];
+        }
+
+        $sayim = "SELECT COUNT(*) FROM customers c{$kosul}";
+
+        $liste = "SELECT c.id, c.name, c.phone, c.address, c.vekalet, r.name AS bolge,
+                         CASE WHEN {$kosullar['ucret']} THEN 1 ELSE 0 END AS ucret_yok,
+                         CASE WHEN {$kosullar['vekalet']} THEN 1 ELSE 0 END AS vekalet_yok,
+                         CASE WHEN {$kosullar['telefon']} THEN 1 ELSE 0 END AS telefon_yok,
+                         CASE WHEN {$kosullar['adres']} THEN 1 ELSE 0 END AS adres_yok
+                    FROM customers c
+                    LEFT JOIN regions r ON r.id = c.region_id
+                   {$kosul}
+                   ORDER BY c.name";
+
+        $sonuc = Repo::sayfali($sayim, $liste, $p, $q);
+
+        $etiketler = [
+            'ucret_yok'   => 'Ücret',
+            'vekalet_yok' => 'Vekalet',
+            'telefon_yok' => 'Telefon',
+            'adres_yok'   => 'Adres',
+        ];
+        foreach ($sonuc['items'] as &$i) {
+            $eksikler = [];
+            foreach ($etiketler as $anahtar => $etiket) {
+                if ((int)($i[$anahtar] ?? 0) === 1) {
+                    $eksikler[] = $etiket;
+                }
+            }
+            $i['eksikler'] = implode(', ', $eksikler);
+        }
+        unset($i);
+
+        return $sonuc;
+    }
+
     /** Müşteri ödeme hareketleri (saat damgalı) */
     public static function odemeHareketleri(array $q): array
     {

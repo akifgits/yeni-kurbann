@@ -27,6 +27,11 @@ $api->get('/rapor/borclular', static function (): array {
     return Reports::borclular($_GET);
 });
 
+$api->get('/rapor/bilgi-eksikler', static function (): array {
+    Auth::require();
+    return Reports::bilgiEksikler($_GET);
+});
+
 $api->get('/rapor/odeme-hareketleri', static function (): array {
     Auth::require();
     return Reports::odemeHareketleri($_GET);
