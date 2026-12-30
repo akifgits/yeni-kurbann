@@ -77,7 +77,7 @@ Gorunum.raporlar = async function (hedef) {
         kutu.innerHTML = items.length
           ? `<div class="tablo-sarmal"><table class="tablo"><thead><tr>
               <th>Tarih / Saat</th><th>Müşteri</th><th>Hayvan</th>
-              <th class="sag">Tutar</th><th>Yöntem</th>
+              <th class="sag">Tutar</th><th>Yöntem</th><th>Makbuz</th>
              </tr></thead><tbody>
              ${items.map(i => `<tr>
                <td>${Bicim.tarihSaat(i.paid_at)}</td>
@@ -85,8 +85,62 @@ Gorunum.raporlar = async function (hedef) {
                <td class="mono">${e(i.tag_no || '—')}${i.share_no ? ' / ' + i.share_no : ''}</td>
                <td class="sag"><strong>${Bicim.para2(i.amount)}</strong></td>
                <td>${e(i.method)}</td>
+               <td class="sag"><button class="dugme kucuk" data-makbuz="${e(i.id)}">Makbuz</button></td>
              </tr>`).join('')}</tbody></table></div>`
           : '<div class="bos-durum">Ödeme yok.</div>';
+        kutu.querySelectorAll('[data-makbuz]').forEach(b => {
+          b.addEventListener('click', async () => {
+            let makbuz;
+            try {
+              makbuz = await Api.get('/rapor/odeme-makbuz/' + b.dataset.makbuz);
+            } catch (hata) {
+              bildir(hata.message || 'Makbuz yüklenemedi.', 'hata');
+              return;
+            }
+            const p = makbuz.payment || {};
+            const gecmis = makbuz.gecmis || [];
+            const satir = (ad, deger) =>
+              `<tr><td><strong>${e(ad)}</strong></td><td>${e(deger == null ? '—' : deger)}</td></tr>`;
+            const gecmisHtml = gecmis.length
+              ? `<table class="tablo"><thead><tr>
+                  <th>#</th><th class="sag">Tarih</th><th>Açıklama</th><th class="sag">Tutar</th>
+                 </tr></thead><tbody>
+                 ${gecmis.map((g, ix) => `<tr>
+                   <td>${ix + 1}. ödeme</td>
+                   <td class="sag">${e(Bicim.tarihSaat(g.paid_at))}</td>
+                   <td>${e(g.description || '-')}</td>
+                   <td class="sag">${Bicim.para2(g.amount)}</td>
+                 </tr>`).join('')}
+                 </tbody></table>`
+              : '<div class="soluk">Kayıt yok</div>';
+            const govde = `<table class="makbuz-tablo">
+              ${satir('Müşteri', p.musteri)}
+              ${satir('Adres', p.adres)}
+              ${satir('Bu ödeme', Bicim.para2(p.amount))}
+              ${satir('Hisse toplamı', Bicim.para2(p.price))}
+              ${satir('Toplam ödenen', Bicim.para2(p.paid_amount))}
+              ${satir('Kalan', Bicim.para2(p.kalan))}
+              ${satir('Yöntem', p.method)}
+              ${satir('Açıklama', p.description)}
+              ${satir('Tahsil Eden', p.tahsil_eden)}
+              ${satir('Tarih', Bicim.tarih(p.paid_at))}
+              ${satir('Makbuz No', p.receipt_no)}
+              ${satir('Tel1', Bicim.telefon(p.telefon))}
+              ${satir('Referans', '—')}
+              ${satir('Küpe No', p.tag_no)}
+              ${satir('Büyük Baş/Küçük Baş', p.type)}
+              ${satir('Kesim Sıra', p.kesim_sirasi)}
+              ${satir('Hisse', p.share_no)}
+             </table>
+             <div class="makbuz-gecmis">
+               <strong>Ödeme Geçmişi</strong>
+               ${gecmisHtml}
+             </div>`;
+            Modal.ac('ÇATI Kurban Organizasyonu — Tahsilat Makbuzu',
+              p.id ? govde : '<div class="bos-durum">Veri bulunamamıştır.</div>',
+              `<button type="button" class="dugme" data-kapat>Kapat</button>`);
+          });
+        });
       }
 
       if (sekme === 'bolgeler') {

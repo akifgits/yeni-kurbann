@@ -43,7 +43,7 @@ Soldaki koyu yeşil menü, sağdaki beyaz içerik, üstteki dönem rozeti — he
 | 5 | **Ödeme Takibi** | Saat damgalı ödeme listesi |
 | 6 | **Kesim Planlama** | Plan kartları, hayvan seçimi, "Tamamla"/"İptal" |
 | 7 | **Et Dağıtımı** | Müşteri + aşama, "İlerlet" / "Teslim Et" |
-| 8 | **Muhasebe** | Gelir/gider/kâr KPI, kategori dökümü, manuel hareket |
+| 8 | **Muhasebe** | Gelir/gider/kâr KPI, kategori dökümü, manuel hareket, "Gider Ekle" (kurban öncesi/sonrası masraf kategori önerisi) |
 | 9 | **Bölgeler** | Bölge kartları, sürücü ekle/sil |
 | 10 | **Raporlar** | 4 sekme: Borçlular, İşlemler, Ödemeler, Bölge Özeti |
 | 11 | **Kullanıcılar** | Rol rozeti, oturum sayısı, kilit aç, şifre sıfırla, devre dışı |

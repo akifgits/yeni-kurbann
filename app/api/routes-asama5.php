@@ -37,6 +37,11 @@ $api->get('/rapor/odeme-hareketleri', static function (): array {
     return Reports::odemeHareketleri($_GET);
 });
 
+$api->get('/rapor/odeme-makbuz/{id}', static function (array $p): array {
+    Auth::require();
+    return Reports::odemeMakbuz($p['id']);
+});
+
 // ---------------- Muhasebe ----------------
 
 $api->get('/muhasebe', static function (): array {

@@ -382,4 +382,88 @@ final class Reports
         Audit::yaz('muhasebe_sil', 'accounting', $id, [], ['amount' => $k['amount']]);
         return ['ok' => true];
     }
+
+    /** Tek ödeme için makbuz kartı (Ödeme Hareketleri → Makbuz düğmesi) */
+    public static function odemeMakbuz(string $paymentId): array
+    {
+        Auth::require();
+
+        $p = Db::one(
+            "SELECT pm.id, pm.share_id, pm.paid_at, pm.amount, pm.method, pm.description, pm.receipt_no,
+                    pm.payment_status, pm.stage,
+                    c.name AS musteri, c.phone AS telefon, c.address AS adres, c.region_id,
+                    r.name AS bolge,
+                    a.tag_no, a.type, a.slaughterhouse, a.kesim_sirasi, a.share_count,
+                    s.share_no, s.price, s.paid_amount,
+                    u.full_name AS tahsil_eden
+               FROM payments pm
+               JOIN customers c ON c.id = pm.customer_id
+               LEFT JOIN regions r ON r.id = c.region_id
+               LEFT JOIN shares s ON s.id = pm.share_id
+               LEFT JOIN animals a ON a.id = s.animal_id
+               LEFT JOIN users u ON u.id = pm.collected_by
+              WHERE pm.id = ?",
+            [$paymentId]
+        );
+        if ($p === null) {
+            throw new AppError('Ödeme kaydı bulunamadı.', 404);
+        }
+
+        // Bölge yetkisi: saha yalnız kendi bölgesinin ödemesini görebilir
+        if (Auth::rol() === 'saha' && $p['region_id'] !== Auth::bolge()) {
+            throw new AppError('Bu ödemeyi görme yetkiniz yok.', 403);
+        }
+
+        $price  = (float)($p['price'] ?? 0);
+        $paid   = (float)($p['paid_amount'] ?? 0);
+        $kalan  = round(max(0.0, $price - $paid), 2);
+        $type   = (($p['type'] ?? '') === 'BBAS') ? 'Büyükbaş' : 'Küçükbaş';
+
+        $gecmis = [];
+        if ($p['share_id'] !== null) {
+            $gecmis = Db::all(
+                "SELECT paid_at, description, amount
+                   FROM payments
+                  WHERE share_id = ?
+                  ORDER BY paid_at ASC, id ASC",
+                [$p['share_id']]
+            );
+            foreach ($gecmis as &$g) {
+                $g = [
+                    'paid_at'    => $g['paid_at'],
+                    'description'=> $g['description'] ?? null,
+                    'amount'     => (float)$g['amount'],
+                ];
+            }
+            unset($g);
+        }
+
+        return [
+            'payment' => [
+                'id'             => (string)$p['id'],
+                'paid_at'        => (string)$p['paid_at'],
+                'amount'         => (float)$p['amount'],
+                'method'         => (string)$p['method'],
+                'description'    => $p['description'] ?? null,
+                'receipt_no'     => $p['receipt_no'] ?? null,
+                'musteri'        => (string)($p['musteri'] ?? '—'),
+                'telefon'        => $p['telefon'] ?? null,
+                'adres'          => $p['adres'] ?? null,
+                'bolge'          => $p['bolge'] ?? null,
+                'tag_no'         => $p['tag_no'] ?? null,
+                'type'           => $type,
+                'slaughterhouse' => $p['slaughterhouse'] ?? null,
+                'kesim_sirasi'   => $p['kesim_sirasi'] ?? null,
+                'share_no'       => $p['share_no'] !== null ? (int)$p['share_no'] : null,
+                'share_count'    => $p['share_count'] !== null ? (int)$p['share_count'] : null,
+                'price'          => $price,
+                'paid_amount'    => $paid,
+                'kalan'          => $kalan,
+                'tahsil_eden'    => $p['tahsil_eden'] ?? null,
+                'payment_status' => $p['payment_status'],
+                'stage'          => $p['stage'],
+            ],
+            'gecmis' => $gecmis,
+        ];
+    }
 }
