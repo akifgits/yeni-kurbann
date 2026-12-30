@@ -914,6 +914,14 @@ final class Animals
             throw new AppError('Geçersiz ödeme yöntemi.', 422);
         }
 
+        $makbuzNo = ($makbuzNo !== null && trim($makbuzNo) !== '') ? trim($makbuzNo) : null;
+        if ($makbuzNo === null) {
+            // Dönem satırını kilitle: aynı anda iki ödeme aynı makbuz numarasını almasın.
+            Db::one('SELECT id FROM periods WHERE id = ? FOR UPDATE', [$periodId]);
+            $son = (int)Db::val("SELECT COALESCE(MAX(CAST(receipt_no AS UNSIGNED)), 0) FROM payments WHERE receipt_no REGEXP '^[0-9]+$'");
+            $makbuzNo = (string)($son + 1);
+        }
+
         $pid = Db::uuid();
         Db::exec(
             'INSERT INTO payments (id, period_id, customer_id, share_id, paid_at, amount, method,
