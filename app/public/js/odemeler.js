@@ -94,36 +94,58 @@ async function makbuzGoster(paymentId, yenile) {
     return;
   }
 
-  const gecmisSatir = (m.gecmis || []).map((g, i) =>
-    `<div class="makbuz-gecmis-satir"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
-  ).join('');
-
   const il = m.iletisim || {};
   const hv = m.hayvan || {};
+  const ms = (etiket, deger, cls = '') =>
+    `<div class="ms"><span class="et">${e(etiket)}</span><strong class="dg ${cls}">${deger}</strong></div>`;
+  const bos = () => `<div class="ms bos"><span class="et">&nbsp;</span><strong class="dg">&nbsp;</strong></div>`;
+  const tel = v => { const t = Bicim.telefon(v); return t ? e(t) : '—'; };
+  const txt = v => (v === null || v === undefined || String(v).trim() === '') ? '—' : e(String(v));
+
+  const gecmisSatir = (m.gecmis || []).map((g, i) =>
+    `<div class="makbuz-gecmis-satir4">
+      <span>${i + 1}. ödeme</span>
+      <span>${e(Bicim.tarihSaat(g.paid_at))}</span>
+      <span class="aciklama">${txt(g.description)}</span>
+      <span class="tutar">${Bicim.para2(g.amount)}</span>
+    </div>`
+  ).join('');
+
   const arka = Modal.ac('Makbuz Önizleme', `
     <div class="makbuz-kart">
-      <h3>ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</h3>
-      <dl>
-        <dt>Müşteri:</dt><dd>${e(m.musteri || '—')}</dd>
-        <dt>Tel1:</dt><dd>${e(Bicim.telefon(il.telefon))}</dd>
-        <dt>Tel2:</dt><dd>${e(Bicim.telefon(il.phone2))}</dd>
-        <dt>Adres:</dt><dd>${e(il.adres || '—')}</dd>
-        <dt>Vekalet:</dt><dd>${e(il.vekalet ? 'Evet' : 'Hayır')}</dd>
-        <dt>Tarih:</dt><dd>${Bicim.tarih(m.odeme.paid_at)}</dd>
-        <dt>Bu ödeme:</dt><dd style="color:var(--yesil);font-weight:700">${Bicim.para2(m.odeme.amount)}</dd>
-        <dt>Hisse:</dt><dd class="mono">#${m.hisse.share_no} (${e(m.hisse.tag_no)})</dd>
-        <dt>Hisse No:</dt><dd class="mono">#${e(hv.share_no)}</dd>
-        <dt>BBaş Türü:</dt><dd>${e(hv.bbas_turu || '—')}</dd>
-        <dt>Kbaş Türü:</dt><dd>${e(hv.kbas_turu || '—')}</dd>
-        <dt>Kesim Sıra:</dt><dd>${e(hv.kesim_sirasi ?? '—')}</dd>
-        <dt>Hisse toplamı:</dt><dd>${Bicim.para2(m.hisse.price)}</dd>
-        <dt>Toplam ödenen:</dt><dd>${Bicim.para2(m.toplam_odenen_after)}</dd>
-        <dt>Kalan:</dt><dd style="color:var(--kirmizi);font-weight:700">${Bicim.para2(m.kalan_after)}</dd>
-        <dt>Yöntem:</dt><dd>${e(m.odeme.method)}</dd>
-        <dt>Açıklama:</dt><dd>${e(m.odeme.description || '-')}</dd>
-        <dt>Tahsil Eden:</dt><dd>${e(m.odeme.tahsildar || '—')}</dd>
-      </dl>
-      <div class="makbuz-gecmis"><h4>Ödeme Geçmişi</h4>${gecmisSatir || '<div class="soluk">Kayıt yok</div>'}</div>
+      <div class="makbuz-baslik">ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</div>
+      <div class="makbuz-izgara">
+        <div class="makbuz-sutun">
+          ${ms('Müşteri:', txt(m.musteri))}
+          ${bos()}
+          ${bos()}
+          ${ms('Bu ödeme:', Bicim.para2(m.odeme.amount), 'yesil')}
+          ${ms('Adres', txt(il.adres))}
+          ${ms('Hisse toplamı:', Bicim.para2(m.hisse.price))}
+          ${ms('Toplam ödenen:', Bicim.para2(m.toplam_odenen_after))}
+          ${ms('Kalan:', Bicim.para2(m.kalan_after), 'kirmizi')}
+          ${ms('Yöntem:', txt(m.odeme.method))}
+          ${ms('Açıklama:', txt(m.odeme.description))}
+          ${ms('Tahsil Eden:', txt(m.odeme.tahsildar))}
+          ${ms('Vekalet:', e(il.vekalet ? 'Evet' : 'Hayır'))}
+        </div>
+        <div class="makbuz-sutun">
+          ${ms('Tarih:', e(Bicim.tarih(m.odeme.paid_at)))}
+          ${ms('Makbuz No', txt(m.odeme.receipt_no))}
+          ${bos()}
+          ${bos()}
+          ${ms('Tel1', tel(il.telefon))}
+          ${ms('Tel2', tel(il.phone2))}
+          ${ms('Referans', txt(il.referans))}
+          ${ms('Küpe No', txt(m.hisse.tag_no))}
+          ${ms('Büyük Baş', txt(hv.bbas_turu))}
+          ${ms('Küçük Baş', txt(hv.kbas_turu))}
+          ${ms('Kesim Sıra', txt(hv.kesim_sirasi))}
+          ${ms('Hisse', e('#' + (m.hisse.share_no ?? '—')))}
+        </div>
+      </div>
+      <div class="makbuz-gecmis-baslik">Ödeme Geçmişi</div>
+      ${gecmisSatir || '<div class="soluk">Kayıt yok</div>'}
     </div>`,
     `<button type="button" class="dugme" data-kapat>Kapat</button><button type="button" class="dugme" id="mak-duzelt">Düzelt</button><button type="button" class="dugme birincil" id="mak-yazdir">🖨 Yazdır / PDF Kaydet</button>`);
 
@@ -142,36 +164,65 @@ function makbuzYazdir(m, pencere) {
     bildir('Açılır pencere engellendi; tarayıcı izinlerini kontrol edin.', 'uyari');
     return;
   }
-  const satir = (ad, deger, stil = '') =>
-    `<div style="display:flex;justify-content:space-between;gap:16px;padding:3px 0"><span style="color:#555">${ad}</span><strong style="${stil}">${deger}</strong></div>`;
   const il = m.iletisim || {};
   const hv = m.hayvan || {};
+  const txt = v => (v === null || v === undefined || String(v).trim() === '') ? '—' : e(String(v));
+  const tel = v => { const t = Bicim.telefon(v); return t ? e(t) : '—'; };
+  const ms = (etiket, deger, cls = '') =>
+    `<div style="display:flex;justify-content:space-between;gap:10px;padding:3px 0"><span style="color:#555">${e(etiket)}</span><strong style="text-align:right;${cls}">${deger}</strong></div>`;
+  const bos = () => `<div style="min-height:20px"></div>`;
+
   const gecmis = (m.gecmis || []).map((g, i) =>
-    `<div style="display:flex;justify-content:space-between;padding:2px 0"><span>${i + 1}. ödeme · ${Bicim.tarihSaat(g.paid_at)}${g.description ? ' · ' + e(g.description) : ''}</span><strong>${Bicim.para2(g.amount)}</strong></div>`
-  ).join('');
+    `<div style="display:grid;grid-template-columns:72px 132px 1fr auto;gap:10px;padding:3px 0;font-size:13px">
+      <span>${i + 1}. ödeme</span>
+      <span>${e(Bicim.tarihSaat(g.paid_at))}</span>
+      <span>${txt(g.description)}</span>
+      <strong style="text-align:right;white-space:nowrap">${Bicim.para2(g.amount)}</strong>
+    </div>`
+  ).join('') || '<div style="color:#777;font-size:13px">Kayıt yok</div>';
+
   const html = '<!DOCTYPE html><html lang="tr"><head><meta charset="utf-8"><title>Ödeme Makbuzu</title>'
-    + '<style>body{font-family:system-ui,sans-serif;margin:24px;color:#111}.kart{border:1px dashed #999;border-radius:14px;padding:18px;max-width:420px;margin:0 auto}h3{font-size:15px;margin:0 0 12px}</style></head><body>'
-    + '<div class="kart"><h3>ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</h3>'
-    + satir('Müşteri:', e(m.musteri || '—'))
-    + satir('Tel1:', e(Bicim.telefon(il.telefon)))
-    + satir('Tel2:', e(Bicim.telefon(il.phone2)))
-    + satir('Adres:', e(il.adres || '—'))
-    + satir('Vekalet:', e(il.vekalet ? 'Evet' : 'Hayır'))
-    + satir('Tarih:', Bicim.tarih(m.odeme.paid_at))
-    + satir('Bu ödeme:', Bicim.para2(m.odeme.amount), 'color:#0f6b57')
-    + satir('Hisse:', '#' + m.hisse.share_no + ' (' + e(m.hisse.tag_no) + ')')
-    + satir('Hisse No:', '#' + e(hv.share_no))
-    + satir('BBaş Türü:', e(hv.bbas_turu || '—'))
-    + satir('Kbaş Türü:', e(hv.kbas_turu || '—'))
-    + satir('Kesim Sıra:', e(hv.kesim_sirasi ?? '—'))
-    + satir('Hisse toplamı:', Bicim.para2(m.hisse.price))
-    + satir('Toplam ödenen:', Bicim.para2(m.toplam_odenen_after))
-    + satir('Kalan:', Bicim.para2(m.kalan_after), 'color:#b42318')
-    + satir('Yöntem:', e(m.odeme.method))
-    + satir('Açıklama:', e(m.odeme.description || '-'))
-    + satir('Tahsil Eden:', e(m.odeme.tahsildar || '—'))
-    + '<hr style="border:none;border-top:1px solid #ccc;margin:14px 0"><strong>Ödeme Geçmişi</strong>'
-    + '<div style="margin-top:8px">' + gecmis + '</div>'
+    + '<style>'
+    + 'body{font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif;margin:24px;color:#111}'
+    + '.kart{border:1px dashed #999;border-radius:14px;padding:18px;max-width:760px;margin:0 auto}'
+    + '.baslik{text-align:center;font-size:15px;font-weight:700;margin:0 0 14px}'
+    + '.izgara{display:grid;grid-template-columns:1.15fr 1fr;gap:4px 28px;font-size:13.5px}'
+    + '.gecmis-baslik{margin-top:14px;border-top:1px solid #ccc;padding-top:10px;font-weight:700;font-size:13.5px;margin-bottom:6px}'
+    + '@media print{body{margin:10px}.kart{max-width:none}}'
+    + '@media (max-width:640px){.izgara{grid-template-columns:1fr}}'
+    + '</style></head><body>'
+    + '<div class="kart">'
+    + '<div class="baslik">ÇATI Kurban Organizasyonu — Tahsilat Makbuzu</div>'
+    + '<div class="izgara">'
+    + '  <div>'
+    + ms('Müşteri:', txt(m.musteri))
+    + bos() + bos()
+    + ms('Bu ödeme:', Bicim.para2(m.odeme.amount), 'color:#0f6b57')
+    + ms('Adres', txt(il.adres))
+    + ms('Hisse toplamı:', Bicim.para2(m.hisse.price))
+    + ms('Toplam ödenen:', Bicim.para2(m.toplam_odenen_after))
+    + ms('Kalan:', Bicim.para2(m.kalan_after), 'color:#b42318')
+    + ms('Yöntem:', txt(m.odeme.method))
+    + ms('Açıklama:', txt(m.odeme.description))
+    + ms('Tahsil Eden:', txt(m.odeme.tahsildar))
+    + ms('Vekalet:', e(il.vekalet ? 'Evet' : 'Hayır'))
+    + '  </div>'
+    + '  <div>'
+    + ms('Tarih:', e(Bicim.tarih(m.odeme.paid_at)))
+    + ms('Makbuz No', txt(m.odeme.receipt_no))
+    + bos() + bos()
+    + ms('Tel1', tel(il.telefon))
+    + ms('Tel2', tel(il.phone2))
+    + ms('Referans', txt(il.referans))
+    + ms('Küpe No', txt(m.hisse.tag_no))
+    + ms('Büyük Baş', txt(hv.bbas_turu))
+    + ms('Küçük Baş', txt(hv.kbas_turu))
+    + ms('Kesim Sıra', txt(hv.kesim_sirasi))
+    + ms('Hisse', e('#' + (m.hisse.share_no ?? '—')))
+    + '  </div>'
+    + '</div>'
+    + '<div class="gecmis-baslik">Ödeme Geçmişi</div>'
+    + '<div>' + gecmis + '</div>'
     + '</div><script>setTimeout(function(){window.print();},150);<\/script></body></html>';
   pencere.document.open();
   pencere.document.write(html);

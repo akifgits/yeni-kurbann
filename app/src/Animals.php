@@ -764,7 +764,7 @@ final class Animals
         $p = Db::one(
             'SELECT pm.id, pm.paid_at, pm.amount, pm.method, pm.description, pm.receipt_no, pm.share_id,
                     c.name AS musteri, c.region_id,
-                    c.phone AS telefon, c.phone2, c.address AS adres, c.vekalet,
+                    c.phone AS telefon, c.phone2, c.address AS adres, c.vekalet, c.ref_name AS referans,
                     a.tag_no, a.type, a.tur_detay, a.kesim_sirasi, a.breed, a.slaughterhouse,
                     s.share_no, s.price, s.paid_amount,
                     u.full_name AS tahsildar
@@ -817,6 +817,7 @@ final class Animals
                 'telefon' => $p['telefon'] ?? null,
                 'phone2'  => $p['phone2'] ?? null,
                 'adres'   => $p['adres'] ?? null,
+                'referans'=> $p['referans'] ?? null,
                 'vekalet' => (bool)($p['vekalet'] ?? false),
             ],
             'hayvan' => [
