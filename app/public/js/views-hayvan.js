@@ -235,7 +235,7 @@ async function hayvanFormu(id, yenile) {
     } catch (hata) { bildir(hata.message, 'hata'); return; }
   }
   function turDetaySecenekleri(tip) {
-    return tip === 'KBAS' ? ['Erkek-Dişi'] : ['Dana-Düve-İnek'];
+    return tip === 'KBAS' ? ['Erkek', 'Dişi'] : ['Dana', 'Düve', 'İnek'];
   }
   const tdSecenekler = turDetaySecenekleri(m.type);
   const tdSecili = m.tur_detay || tdSecenekler[0];
