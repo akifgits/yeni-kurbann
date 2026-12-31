@@ -201,6 +201,21 @@ $api->get('/hayvanlar/{id}', static function (array $p): array {
     return ['animal' => Animals::detay($p['id'])];
 });
 
+// Hayvan resmi (BLOB): JSON yerine doğrudan görsel çıktı. Giriş zorunludur;
+// <img> Authorization başlığı taşıyamadığı için ön yüz fetch + blob kullanır.
+$api->get('/hayvanlar/{id}/resim', static function (array $p): void {
+    $r = Animals::resimVer($p['id']);
+    if (!headers_sent()) {
+        http_response_code(200);
+        header('Content-Type: ' . $r['tur']);
+        header('Content-Length: ' . (string) strlen($r['ikili']));
+        header('Cache-Control: no-store');
+        header('X-Content-Type-Options: nosniff');
+    }
+    echo $r['ikili'];
+    exit;
+});
+
 $api->post('/hayvanlar', static function (array $p, array $govde): array {
     return ['animal' => Animals::ekle($govde)];
 });

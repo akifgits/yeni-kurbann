@@ -124,6 +124,71 @@ Gorunum.hayvanlar = async function (hedef) {
   await ciz();
 };
 
+/* Hayvan resmi: içindeki img[data-hayvan-resim] etiketlerini yetkili uçtan doldurur.
+   <img src> Authorization başlığı taşıyamadığı için QR deseninde olduğu gibi
+   fetch + blob kullanılır. Resim alınamazsa kutu sessizce kaldırılır. */
+async function hayvanResimleriniYukle(kok) {
+  if (!kok) return;
+  const imgs = kok.querySelectorAll('img[data-hayvan-resim]');
+  await Promise.all(Array.from(imgs).map(async (img) => {
+    const id = img.getAttribute('data-hayvan-resim');
+    const kutu = img.closest('.hayvan-resim-kutu');
+    const kaldir = () => { if (kutu) kutu.remove(); else img.remove(); };
+    try {
+      const yanit = await fetch(API_KOK + '/hayvanlar/' + encodeURIComponent(id) + '/resim', {
+        headers: { Authorization: 'Bearer ' + Oturum.token() }
+      });
+      if (!yanit.ok) { kaldir(); return; }
+      const blob = await yanit.blob();
+      if (!blob.type || blob.type.indexOf('image/') !== 0) { kaldir(); return; }
+      const url = URL.createObjectURL(blob);
+      img.addEventListener('load', () => URL.revokeObjectURL(url), { once: true });
+      img.addEventListener('error', () => URL.revokeObjectURL(url), { once: true });
+      img.src = url;
+    } catch (e) {
+      kaldir();
+    }
+  }));
+}
+
+/* Tür rozetleri: ana tür (Büyükbaş/Küçükbaş) + yeni tür detayı (Dana/Düve/İnek, Erkek/Dişi) */
+function hayvanTurRozetleri(a) {
+  const buyuk = a.type === 'BBAS';
+  const turAd = buyuk ? 'Büyükbaş' : (a.type === 'KBAS' ? 'Küçükbaş' : 'Tür —');
+  const detay = (a.tur_detay || '').toString().trim();
+  return `<span class="rozet ${buyuk ? 'yesil' : 'turuncu'}">${e(turAd)}</span>` +
+    (detay ? ` <span class="rozet gri">${e(detay)}</span>` : '');
+}
+
+/* Hisse Sat pencerelerinin üstündeki hayvan özet şeridi (resim varsa) */
+function hayvanOzetSeridi(a, boyut) {
+  const b = Number(boyut) || 72;
+  const altParcalar = [
+    a.breed,
+    (a.kesim_sirasi !== null && a.kesim_sirasi !== undefined && a.kesim_sirasi !== '') ? 'Kesim sırası ' + a.kesim_sirasi : '',
+    a.slaughterhouse
+  ]
+    .filter(x => x !== null && x !== undefined && String(x).trim() !== '')
+    .map(x => e(String(x)));
+  const alt = altParcalar.join(' · ');
+  const resim = a.resim_var
+    ? `<div class="hayvan-resim-kutu" style="flex:0 0 auto">
+         <img data-hayvan-resim="${e(a.id)}" alt="${e(a.tag_no)} hayvan resmi"
+           style="width:${b}px;height:${b}px;object-fit:cover;border-radius:10px;border:1px solid var(--cizgi,#e3e9e6);background:var(--zemin,#f4f7f5);display:block">
+       </div>`
+    : '';
+  return `<div style="display:flex;gap:12px;align-items:center;margin:0 0 14px;padding:10px 12px;border:1px solid var(--cizgi,#e3e9e6);border-radius:12px;background:var(--beyaz,#fff)">
+    ${resim}
+    <div style="min-width:0;flex:1">
+      <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+        <strong class="mono" style="font-size:1.02rem">${e(a.tag_no)}</strong>
+        ${hayvanTurRozetleri(a)}
+      </div>
+      ${alt ? `<div class="soluk" style="margin-top:5px;font-size:.88rem">${alt}</div>` : ''}
+    </div>
+  </div>`;
+}
+
 async function hayvanDetay(id, yenile) {
   const arka = Modal.ac('Hayvan Detayı', yukleniyorKutu(), '', true);
   try {
@@ -142,9 +207,10 @@ async function hayvanDetay(id, yenile) {
       </tr>`).join('');
 
     arka.querySelector('.modal-govde').innerHTML = `
+      ${hayvanOzetSeridi(a, 96)}
       <div class="form-izgara" style="margin-bottom:20px">
         <div class="alan"><label>Küpe No</label><div><strong class="mono">${e(a.tag_no)}</strong></div></div>
-        <div class="alan"><label>Tür</label><div>${a.type === 'BBAS' ? 'Büyükbaş' : 'Küçükbaş'}</div></div>
+        <div class="alan"><label>Tür</label><div>${a.type === 'BBAS' ? 'Büyükbaş' : 'Küçükbaş'}${(a.tur_detay || '').toString().trim() ? ' · ' + e(a.tur_detay) : ''}</div></div>
         <div class="alan"><label>Hisse Sayısı</label><div>${a.share_count}</div></div>
         <div class="alan"><label>Hisse Fiyatı</label><div><strong>${Bicim.para(a.share_price)}</strong></div></div>
         <div class="alan"><label>Hayvan Toplam Fiyatı</label><div><strong>${Bicim.para(a.sale_price)}</strong></div></div>
@@ -158,6 +224,8 @@ async function hayvanDetay(id, yenile) {
             <th class="sag">Fiyat</th><th class="sag">Ödenen</th><th class="sag">Kalan</th><th>Ödeme</th><th></th>
           </tr></thead><tbody>${hisseSatir}</tbody></table></div>
       </div>`;
+
+    hayvanResimleriniYukle(arka.querySelector('.modal-govde'));
 
     arka.querySelectorAll('[data-sat]').forEach(b => {
       b.addEventListener('click', () => hisseSatFormu(a, Number(b.dataset.sat), () => {
@@ -179,6 +247,7 @@ async function hisseSatFormu(hayvan, hisseNo, tamam) {
 
   const arka = Modal.ac(`Hisse Sat — ${hayvan.tag_no} / ${hisseNo}. hisse`, `
     <form id="hs-form">
+      ${hayvanOzetSeridi(hayvan, 64)}
       <div class="kpi-izgara" style="margin-bottom:16px">
         <div class="kpi"><div class="etiket">Hayvan Toplam Fiyatı</div><div class="deger">${Bicim.para(hayvan.sale_price || 0)}</div></div>
         <div class="kpi"><div class="etiket">Hisse Fiyatı</div><div class="deger">${Bicim.para(hayvan.share_price || 0)}</div></div>
@@ -196,6 +265,8 @@ async function hisseSatFormu(hayvan, hisseNo, tamam) {
     </form>`,
     `<button type="button" class="dugme" data-kapat>Vazgeç</button>
      <button type="button" class="dugme birincil" id="hs-kaydet">Satışı Kaydet</button>`);
+
+  hayvanResimleriniYukle(arka.querySelector('.modal-govde'));
 
   // Kalan ödeme canlı güncelle: fiyat - ödenen
   const kalanGoster = () => {

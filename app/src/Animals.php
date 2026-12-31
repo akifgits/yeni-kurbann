@@ -20,6 +20,27 @@ final class Animals
         return self::$siraVar;
     }
 
+    /**
+     * İkili resimden güvenli görsel türünü sihirli baytlarla algılar.
+     * Yalnız raster türler kabul edilir; SVG (script taşıyabilir) yoktur.
+     */
+    public static function resimTuru(string $ikili): ?string
+    {
+        if (str_starts_with($ikili, "\xFF\xD8\xFF")) {
+            return 'image/jpeg';
+        }
+        if (str_starts_with($ikili, "\x89PNG\r\n\x1A\n")) {
+            return 'image/png';
+        }
+        if (str_starts_with($ikili, 'GIF87a') || str_starts_with($ikili, 'GIF89a')) {
+            return 'image/gif';
+        }
+        if (strlen($ikili) >= 12 && substr($ikili, 0, 4) === 'RIFF' && substr($ikili, 8, 4) === 'WEBP') {
+            return 'image/webp';
+        }
+        return null;
+    }
+
     private static function resimIkili(array $govde): ?string
     {
         if (!isset($govde['hayvan_resim']) || $govde['hayvan_resim'] === null || $govde['hayvan_resim'] === '') {
@@ -30,7 +51,13 @@ final class Animals
             $s = preg_replace('/^data:image\/[^;]+;base64,/', '', $s);
         }
         $ikili = base64_decode($s, true);
-        return $ikili === false ? null : $ikili;
+        if ($ikili === false || $ikili === '') {
+            throw new AppError('Hayvan resmi okunamadı; lütfen geçerli bir JPEG, PNG, WEBP veya GIF dosyası seçin.', 422);
+        }
+        if (self::resimTuru($ikili) === null) {
+            throw new AppError('Hayvan resmi yalnızca JPEG, PNG, WEBP veya GIF biçiminde olabilir.', 422);
+        }
+        return $ikili;
     }
 
     public static function liste(array $q): array
@@ -70,7 +97,18 @@ final class Animals
                   FROM animals a{$kosul}
                   {$siraSql}";
 
-        return Repo::sayfali($sayim, $liste, $params, $q);
+        $sonuc = Repo::sayfali($sayim, $liste, $params, $q);
+
+        // Liste yanıtında ham LONGBLOB olmasın: ikili veri json_encode'u bozar
+        // ve çok sayıda fotoğraf listeyi şişirir. Yalnızca var/yok bilgisi verilir;
+        // resim yetkili /hayvanlar/{id}/resim ucundan ayrı çekilir.
+        foreach ($sonuc['items'] as &$satir) {
+            $satir['resim_var'] = !empty($satir['hayvan_resim']);
+            unset($satir['hayvan_resim']);
+        }
+        unset($satir);
+
+        return $sonuc;
     }
 
     public static function detay(string $id): array
@@ -96,7 +134,33 @@ final class Animals
         );
         $a['satilan_hisse'] = count(array_filter($a['hisseler'], static fn($h) => $h['customer_id'] !== null));
         $a['bos_hisse'] = count($a['hisseler']) - $a['satilan_hisse'];
+
+        // Ham resmi JSON'a basma: ikili veri json_encode'u bozar. Resim ayrı uçtan.
+        $a['resim_var'] = !empty($a['hayvan_resim']);
+        unset($a['hayvan_resim']);
         return $a;
+    }
+
+    /**
+     * Hayvan resmini ikili olarak döndürür; rota katmanı başlıkları yazıp çıktıyı basar.
+     * Yetki: merkezî yönlendirici zaten giriş zorunlu tutar; burada ek çağrı da vardır.
+     *
+     * @return array{ikili:string, tur:string}
+     */
+    public static function resimVer(string $id): array
+    {
+        Auth::require();
+        $a = Repo::bulVeya404('animals', $id);
+        $ikili = $a['hayvan_resim'] ?? null;
+        if (!is_string($ikili) || $ikili === '') {
+            throw new AppError('Bu hayvana ait resim bulunamadı.', 404);
+        }
+        $tur = self::resimTuru($ikili);
+        if ($tur === null) {
+            // Türü algılanamayan kayıt görsel olarak sunulmaz (SVG/HTML kaynaklı XSS riski).
+            throw new AppError('Resim dosyası desteklenmeyen biçimde.', 415);
+        }
+        return ['ikili' => $ikili, 'tur' => $tur];
     }
 
     public static function ekle(array $govde): array
