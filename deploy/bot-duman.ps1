@@ -184,6 +184,9 @@ $kbasId = if ($r.Veri) { [string]$r.Veri.animal.id } else { "" }
 $kbHatali = '{"type":"KBAS","tag_no":"' + $ek + '-K2","sale_price":30000,"buy_price":20000,"share_count":2}'
 $r = Cagri -Yol "/api/hayvanlar" -Yontem "POST" -Json $kbHatali -Jeton $Jeton
 Bekle "KBAS hisse sayisi 2 -> 422" 422 $r
+$bbasHatali = '{"type":"BBAS","tag_no":"' + $ek + '-B2","sale_price":180000,"buy_price":150000,"share_count":6}'
+$r = Cagri -Yol "/api/hayvanlar" -Yontem "POST" -Json $bbasHatali -Jeton $Jeton
+Bekle "BBAS hisse sayisi 6 -> 422" 422 $r
 
 $liste = Cagri -Yol "/api/hayvanlar?boy=200" -Jeton $Jeton
 Bekle "hayvan listesi" 200 $liste
