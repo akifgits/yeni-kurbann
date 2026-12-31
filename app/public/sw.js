@@ -6,7 +6,7 @@
    ============================================================ */
 'use strict';
 
-const CACHE_ADI = 'cati-shell-v20261230c';
+const CACHE_ADI = 'cati-shell-v20261230d';
 const KABUK = [
   './index.html',
   './mobil.html',

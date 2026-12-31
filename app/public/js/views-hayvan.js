@@ -85,11 +85,9 @@ Gorunum.hayvanlar = async function (hedef) {
           <td class="sag"><div class="dugme-grup" style="justify-content:flex-end">
             ${a.status === 'Hasta' || a.status === 'Öldü'
               ? '<span class="rozet kirmizi">Satılamaz</span>'
-              : a.type === 'KBAS' || Number(a.share_count) === 1
-                ? ''
-                : Number(a.bos_hisse || 0) > 0
-                  ? `<button class="dugme kucuk" data-ac="${e(a.id)}">Hisse Sat</button>`
-                  : '<span class="rozet kirmizi">Dolu</span>'}
+              : Number(a.bos_hisse || 0) > 0
+                ? `<button class="dugme kucuk" data-ac="${e(a.id)}">Hisse Sat</button>`
+                : '<span class="rozet kirmizi">Dolu</span>'}
             <button class="dugme kucuk" data-duzenle="${e(a.id)}" title="Düzenle" aria-label="Düzenle">✎</button>
             <button class="dugme kucuk" data-sil="${e(a.id)}" title="Sil" aria-label="Sil" style="color:var(--kirmizi)">🗑</button>
           </div></td>
@@ -205,7 +203,7 @@ async function hayvanDetay(id, yenile) {
         <td class="sag">${Bicim.para(h.paid_amount)}</td>
         <td class="sag">${h.customer_id ? Bicim.para(Math.max(0, Number(h.price || 0) - Number(h.paid_amount || 0))) : '—'}</td>
         <td>${h.customer_id ? odemeRozet(h.payment_status) : '—'}</td>
-        <td class="sag">${h.customer_id || a.type === 'KBAS' || Number(a.share_count) === 1 ? '' : `<button class="dugme kucuk birincil" data-sat="${h.share_no}">Sat</button>`}</td>
+        <td class="sag">${h.customer_id ? '' : `<button class="dugme kucuk birincil" data-sat="${h.share_no}">Sat</button>`}</td>
       </tr>`).join('');
 
     arka.querySelector('.modal-govde').innerHTML = `
