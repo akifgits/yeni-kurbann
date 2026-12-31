@@ -342,7 +342,8 @@ async function hayvanFormu(id, yenile) {
         <div class="alan"><label>Toplam Satış Fiyatı</label>
           <input name="sale_price" type="number" step="0.01" value="${e(m.sale_price ?? 0)}"></div>
         <div class="alan"><label>Hisse Sayısı</label>
-          <input name="share_count" type="number" min="1" max="28" value="${e(m.share_count ?? 7)}"></div>
+          <input name="share_count" type="number" min="1" max="28" readonly style="background:#eef1f0;color:var(--metin-soluk)" value="${m.type === 'KBAS' ? 1 : 7}">
+          <span class="ipucu">Büyükbaş 7, küçükbaş 1 hisse (sabit)</span></div>
         ${id ? `<div class="alan"><label>Durum</label>
           <select name="status">
             <option value="">— Değiştirme —</option>
@@ -375,6 +376,7 @@ async function hayvanFormu(id, yenile) {
     const secenekler = turDetaySecenekleri(typeSelect.value);
     turDetaySelect.innerHTML = secenekler.map(v => `<option value="${v}">${e(v)}</option>`).join('');
     turDetaySelect.value = secenekler[0];
+    arka.querySelector('[name="share_count"]').value = typeSelect.value === 'KBAS' ? '1' : '7';
   }
   typeSelect.addEventListener('change', turDetayGuncelle);
 

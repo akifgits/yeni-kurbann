@@ -204,7 +204,10 @@ final class Animals
         $resim = self::resimIkili($govde);
         $hisseSayisi = isset($v['share_count']) ? (int)$v['share_count'] : ($tur === 'KBAS' ? 1 : 7);
 
-        // Küçükbaşta hisse bölünmesi yok
+        // Büyükbaş 7, küçükbaş 1 hisse (sabit)
+        if ($tur === 'BBAS' && $hisseSayisi !== 7) {
+            throw new AppError('Büyükbaş hayvanlarda hisse sayısı 7 olmalıdır.', 422);
+        }
         if ($tur === 'KBAS' && $hisseSayisi !== 1) {
             throw new AppError('Küçükbaş hayvanda hisse sayısı 1 olmalıdır.', 422);
         }
@@ -337,6 +340,15 @@ final class Animals
         Auth::adminZorunlu();
         $a = Repo::bulVeya404('animals', $id);
         Periods::yazmaZorunlu($a['period_id']);
+
+        if (array_key_exists('share_count', $govde)) {
+            if ($a['type'] === 'BBAS' && (int)$govde['share_count'] !== 7) {
+                throw new AppError('Büyükbaş hayvanlarda hisse sayısı 7 olmalıdır.', 422);
+            }
+            if ($a['type'] === 'KBAS' && (int)$govde['share_count'] !== 1) {
+                throw new AppError('Küçükbaş hayvanda hisse sayısı 1 olmalıdır.', 422);
+            }
+        }
 
         $v = V::make($govde)
             ->zorunlu('tag_no', 'Küpe / Hayvan No')
